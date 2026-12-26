@@ -5,7 +5,8 @@ import { CalculationMethod, Coordinates, PrayerTimes, SunnahTimes } from "adhan"
 import { makePeople } from "./people.js";
 import { makeMosque, MINBAR } from "./mosque.js";
 
-const LOG = "https://raw.githubusercontent.com/sbza2018/Supplication/main/prayer-log/";
+// The prayer record is read from the repository this page is published from, whatever its owner is called
+const LOG = `https://raw.githubusercontent.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/main/prayer-log/`;
 const ORDER = ["tahajjud", "fajr", "ishraq", "dhuhr", "asr", "maghrib", "isha"];
 const WITH_AZAN = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 const DAY = 86400e3, query = new URLSearchParams(location.search);

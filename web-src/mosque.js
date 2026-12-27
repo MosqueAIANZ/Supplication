@@ -54,7 +54,7 @@ function vine(g, x0, y0, x1, y1, size, stem, leaf, flower) {
   g.restore();
 }
 // Honeycomb vaulting: rows of small pointed hollows, each shaded as if lit from below
-function muqarnas(g, w, h, rows, across, top = "#f3e2b8", low = "#1f7480") {
+function muqarnas(g, w, h, rows, across, top = "#dfe9ff", low = "#224590") {
   const mix = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
   const H = h / rows, cw = w / across; g.fillStyle = low; g.fillRect(0, 0, w, h);
   for (let r = 0; r < rows; r++) for (let i = -1; i <= across; i++) {
@@ -110,13 +110,13 @@ export function makeMosque(scene, verses, spots) {
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: .8, ...o });
   const gold = std({ color: "#d6a448", metalness: 1, roughness: .26 }), wood = std({ color: "#5a3420", roughness: .55 }), darkWood = std({ color: "#3a2013", roughness: .6 });
   const same = (map, o) => { const t = map.clone(); t.colorSpace = THREE.NoColorSpace; return { map, bumpMap: t, ...o }; };   // the drawing also gives the relief
-  const plaster = std({ color: "#e9dfcc", roughness: .95 }), stone = std({ map: canvas(512, 512, (g, w, h) => marble(g, w, h, "#ddd0bb", "#84735d", 7), [1, 1]), roughness: .35 });
+  const plaster = std({ color: "#86a8e2", roughness: .9 }), stone = std({ map: canvas(512, 512, (g, w, h) => marble(g, w, h, "#4a78c8", "#cfdffa", 7), [1, 1]), roughness: .35 });
   const add = (geo, mat, x = 0, y = 0, z = 0, cast = false) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.receiveShadow = true; o.castShadow = cast; scene.add(o); return o; };
   const merged = (parts, mat, cast) => add(mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)), mat, 0, 0, 0, cast);
   const at = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); return geo; };
 
   // Polished marble floor with an inlaid border, and velvet carpet between the columns
-  const floorMap = canvas(1024, 1024, (g, w, h) => { marble(g, w, h, "#e2dacd", "#7b6f60", 3); g.strokeStyle = "rgba(90,78,62,.35)"; g.lineWidth = 3; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * w / 2, 0); g.lineTo(k * w / 2, h); g.moveTo(0, k * h / 2); g.lineTo(w, k * h / 2); g.stroke(); } for (const x of [0, w / 2, w]) for (const y of [0, h / 2, h]) { star(g, x, y, 58, 34); g.fillStyle = "#1d5963"; g.fill(); star(g, x, y, 34, 18); g.fillStyle = "#c9a052"; g.fill(); } }, [6, 7]);
+  const floorMap = canvas(1024, 1024, (g, w, h) => { marble(g, w, h, "#d5dff0", "#5d7db8", 3); g.strokeStyle = "rgba(48,78,140,.4)"; g.lineWidth = 3; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * w / 2, 0); g.lineTo(k * w / 2, h); g.moveTo(0, k * h / 2); g.lineTo(w, k * h / 2); g.stroke(); } for (const x of [0, w / 2, w]) for (const y of [0, h / 2, h]) { star(g, x, y, 58, 34); g.fillStyle = "#1b3774"; g.fill(); star(g, x, y, 34, 18); g.fillStyle = "#c9a052"; g.fill(); } }, [6, 7]);
   add(new THREE.PlaneGeometry(W * 2, FRONT - BACK).rotateX(-Math.PI / 2), std({ map: floorMap, roughness: .13, metalness: .05, envMapIntensity: 1.6 }), 0, 0, (FRONT + BACK) / 2);
   const velvet = (map, bump, o) => new THREE.MeshPhysicalMaterial({ ...same(map, { bumpScale: bump }), roughness: 1, sheen: 1, sheenRoughness: .42, sheenColor: new THREE.Color("#2c4fb8"), envMapIntensity: .5, ...o });
   // rows end 0.62 behind each line of men; the pattern repeats every 1.75
@@ -143,20 +143,20 @@ export function makeMosque(scene, verses, spots) {
   for (const x of [-6.1, 6.1]) wall.holes.push(outline(1.1, 1.9, x, 1));
   const uv = (geo, s) => { const p = geo.attributes.position, u = geo.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / s, p.getY(i) / s); return geo; };
   add(uv(new THREE.ShapeGeometry(wall, 20), 3), stone, 0, 0, BACK);
-  const tealTile = canvas(512, 512, (g, w, h) => tiles(g, w, h, "#0f4d57", "#1d7f86", "#dcb765"), [1, 1]), dado = tealTile.clone(); dado.repeat.set(1.6, 1.6);
+  const blueTile = canvas(512, 512, (g, w, h) => tiles(g, w, h, "#112a61", "#204696", "#dcb765"), [1, 1]), dado = canvas(512, 512, (g, w, h) => tiles(g, w, h, "#112a61", "#204696", "#a8c6ff"), [1, 1]); dado.repeat.set(1.6, 1.6);
   const dadoMat = std({ map: dado, roughness: .3 });
   for (const [x, w] of [[-(W + 1.35) / 2, W - 1.35], [(W + 1.35) / 2, W - 1.35]]) { const g = new THREE.PlaneGeometry(w, .95); uv(g, 1.2); add(g, dadoMat, x, .475, BACK + .012); }
   // Mihrab: a curved tiled niche with a ribbed half dome
-  const niche = new THREE.CylinderGeometry(.95, .95, 1.78, 32, 1, true, Math.PI / 2, Math.PI), nicheMap = canvas(1024, 512, (g, w, h) => tiles(g, w, h, "#0f3f63", "#2489a0", "#e3bd68"), [1.5, 1.78]);
+  const niche = new THREE.CylinderGeometry(.95, .95, 1.78, 32, 1, true, Math.PI / 2, Math.PI), nicheMap = canvas(1024, 512, (g, w, h) => tiles(g, w, h, "#0f3f63", "#2854b3", "#e3bd68"), [1.5, 1.78]);
   add(niche, std({ map: nicheMap, roughness: .25, side: THREE.BackSide }), 0, .89, BACK).scale.z = .8;
   add(new THREE.CircleGeometry(1, 40, 0, Math.PI).rotateX(-Math.PI / 2), velvet(canvas(256, 256, (g, w, h) => { g.fillStyle = "#12307e"; g.fillRect(0, 0, w, h); star(g, w / 2, h * .3, 50, 28); g.fillStyle = "#d9b266"; g.fill(); pile(g, w, h, .1, 14); }), 1), 0, .006, BACK).scale.z = .8;
   const ribs = canvas(2048, 1024, (g, w, h) => muqarnas(g, w, h, 7, 28));
   const shell = add(new THREE.SphereGeometry(.95, 32, 16, Math.PI, Math.PI, 0, Math.PI / 2), std(same(ribs, { bumpScale: 2, roughness: .38, side: THREE.BackSide })), 0, 1.75, BACK); shell.scale.set(1, 1.55, .8);
   const frame = (w, h, extra, x, y, mat, depth = .1) => { const s = archShape(w + extra * 2, h + extra * .2); s.holes.push(outline(w, h, 0, .001)); return add(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 2, curveSegments: 20 }), mat, x, y, BACK + .005, true); };
-  frame(1.9, 1.75, .1, 0, 0, gold); frame(2.12, 1.77, .26, 0, 0, std({ map: tealTile, roughness: .3 }), .06); frame(2.66, 1.83, .07, 0, 0, gold, .11);
+  frame(1.9, 1.75, .1, 0, 0, gold); frame(2.12, 1.77, .26, 0, 0, std({ map: blueTile, roughness: .3 }), .06); frame(2.66, 1.83, .07, 0, 0, gold, .11);
   merged([-1.5, 1.5].flatMap(x => [at(new THREE.CylinderGeometry(.075, .085, 2, 20), x, 1.1, BACK + .16), at(new THREE.CylinderGeometry(.13, .08, .2, 20), x, 2.2, BACK + .16), at(new THREE.CylinderGeometry(.1, .14, .16, 20), x, .08, BACK + .16)]), gold, true);
   // Carved plaster panels in gold frames, a carved frieze, and honeycomb vaulting under the ceiling
-  const stucco = canvas(1024, 1024, (g, w, h) => { girih(g, w, h, 512, "#a98f66", "#e9dcc0", "#fff8e8", "#5f4a2b", "#3d8a8f"); }), stuccoMat = (rx, ry) => { const m = stucco.clone(); m.wrapS = m.wrapT = THREE.RepeatWrapping; m.repeat.set(rx, ry); return std(same(m, { bumpScale: 5, roughness: .8 })); };
+  const stucco = canvas(1024, 1024, (g, w, h) => { girih(g, w, h, 512, "#16398c", "#c9dafa", "#ffffff", "#0a1c50", "#e0b65c"); }), stuccoMat = (rx, ry) => { const m = stucco.clone(); m.wrapS = m.wrapT = THREE.RepeatWrapping; m.repeat.set(rx, ry); return std(same(m, { bumpScale: 5, roughness: .8 })); };
   const panels = [], frames = [], panel = (x, y, w, h) => { const g = new THREE.PlaneGeometry(w, h), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i), p.getY(i)); panels.push(at(g, x, y, BACK + .02)); for (const [a, b, c, d] of [[0, h / 2, w + .1, .05], [0, -h / 2, w + .1, .05], [w / 2, 0, .05, h], [-w / 2, 0, .05, h]]) frames.push(at(new THREE.BoxGeometry(c, d, .06), x + a, y + b, BACK + .03)); };
   for (const x of [-1, 1]) { panel(x * 3.62, 2.62, 3.1, 3.02); panel(x * 6.62, 5.42, 1.7, .6); } panel(0, 5.42, 11.2, .6);
   merged(panels, stuccoMat(.8, .8)); merged(frames, gold, true);
@@ -164,17 +164,17 @@ export function makeMosque(scene, verses, spots) {
   const tier = (long, k) => { const cw = .3, n = Math.floor(long / cw) - (k % 2), y = H - .42 + k * .14, s = new THREE.Shape([[-long / 2, 0], [long / 2, 0], [long / 2, .15], [-long / 2, .15]].map(q => new THREE.Vector2(...q))); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * cw, r = cw * .4; s.holes.push(new THREE.Path([[-r, .012], [-r, .06], [-r * .6, .105], [0, .135], [r * .6, .105], [r, .06], [r, .012]].map(([a, b]) => new THREE.Vector2(x + a, b)))); } const g = new THREE.ExtrudeGeometry(s, { depth: .1, bevelEnabled: false }); g.translate(0, y, .04 + k * .1); return g; };
   const place = (geo, side) => { if (side) { geo.rotateY(-side * Math.PI / 2); geo.translate(side * W, 0, (FRONT + BACK) / 2); } else geo.translate(0, 0, BACK); return geo; };
   for (const side of [0, -1, 1]) { const long = side ? FRONT - BACK : W * 2; for (let k = 0; k < rows; k++) { honey.push(place(tier(long, k), side)); const b = new THREE.PlaneGeometry(long, .15); b.translate(0, H - .42 + k * .14 + .075, .045 + k * .1); hollow.push(place(b, side)); } }
-  merged(honey, std({ color: "#efe3ca", roughness: .7 })); merged(hollow, std({ color: "#1c6470", roughness: .5 }));
+  merged(honey, std({ color: "#dbe6fb", roughness: .7 })); merged(hollow, std({ color: "#1e3d7f", roughness: .5 }));
   // Quran band under the ceiling, and Allah and Muhammad medallions
   const script = (text, w, h, size, ground, ink) => canvas(w, h, (g) => { g.fillStyle = ground; g.fillRect(0, 0, w, h); g.strokeStyle = GOLD; g.lineWidth = h * .05; g.strokeRect(h * .05, h * .05, w - h * .1, h - h * .1); g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl"; let s = size; do { g.font = `${s}px Amiri`; s -= 2; } while (g.measureText(text).width > w * .93); g.fillText(text, w / 2, h * .53); });
-  add(new THREE.PlaneGeometry(11.6, .62), std({ map: script(verses.band, 2048, 110, 78, "#0e3f4a", "#f3d58c"), roughness: .5 }), 0, 4.62, BACK + .03);
+  add(new THREE.PlaneGeometry(11.6, .62), std({ map: script(verses.band, 2048, 110, 78, "#102553", "#f3d58c"), roughness: .5 }), 0, 4.62, BACK + .03);
   merged([4.27, 4.97].map(y => at(new THREE.BoxGeometry(W * 2, .06, .1), 0, y, BACK + .05)), gold);
-  const round = (text) => canvas(256, 256, (g, w) => { g.fillStyle = "#0b3b34"; g.beginPath(); g.arc(w / 2, w / 2, 126, 0, 7); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 12; g.beginPath(); g.arc(w / 2, w / 2, 116, 0, 7); g.stroke(); g.fillStyle = "#f6d88e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "104px Amiri"; g.fillText(text, w / 2, w * .5); });
+  const round = (text) => canvas(256, 256, (g, w) => { g.fillStyle = "#0c1d42"; g.beginPath(); g.arc(w / 2, w / 2, 126, 0, 7); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 12; g.beginPath(); g.arc(w / 2, w / 2, 116, 0, 7); g.stroke(); g.fillStyle = "#f6d88e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "104px Amiri"; g.fillText(text, w / 2, w * .5); });
   for (const [x, text] of [[1.62, "الله"], [-1.62, "محمد"]]) add(new THREE.CircleGeometry(.36, 40), std({ map: round(text), roughness: .4 }), x, 3.72, BACK + .04);
 
   // Side walls with stained windows, and the wall behind the camera; all seen from inside only
   const windowMap = canvas(512, 1024, (g, w, h) => {
-    const C = ["#0d5fa8", "#d98a16", "#0c8262", "#b3262c", "#1b93b8", "#5b2f94"], cell = 128; g.fillStyle = "#e9b54a"; g.fillRect(0, 0, w, h); let k = 0;
+    const C = ["#0b46b8", "#1f86e0", "#123a9a", "#e0a52c", "#38b2ea", "#2a2fa0"], cell = 128; g.fillStyle = "#e9b54a"; g.fillRect(0, 0, w, h); let k = 0;
     for (let y = 0; y <= h; y += cell) for (let x = 0; x <= w; x += cell) {
       const X = x + 64, Y = y + 64; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(X, Y); g.arc(X, Y, 62, a - .39, a + .39); g.fillStyle = C[(k + i % 2 * 2) % 6]; g.fill(); } star(g, X, Y, 46, 27, 8, Math.PI / 8); g.fillStyle = C[(k + 4) % 6]; g.fill(); star(g, X, Y, 25, 14); g.fillStyle = "#ffe7a1"; g.fill(); k += 1 + (x === 0);
       star(g, x, y, 34, 15, 4, 0); g.fillStyle = "#fff0bf"; g.fill();
@@ -201,7 +201,7 @@ export function makeMosque(scene, verses, spots) {
   merged(surround, stuccoMat(2.2, 2.2), true); merged(sills, gold, true);
   const ledge = []; for (const side of [-1, 1]) { ledge.push(at(new THREE.BoxGeometry(.07, .05, long), side * (W - .03), .97, (FRONT + BACK) / 2), at(new THREE.BoxGeometry(.1, .1, long), side * (W - .05), .05, (FRONT + BACK) / 2), at(new THREE.BoxGeometry(.06, .05, long), side * (W - .03), 4.27, (FRONT + BACK) / 2), at(new THREE.BoxGeometry(.06, .05, long), side * (W - .03), 4.97, (FRONT + BACK) / 2)); }
   for (const x of [-1, 1]) ledge.push(at(new THREE.BoxGeometry(W - 1.42, .05, .07), x * (W + 1.42) / 2, .97, BACK + .03)); merged(ledge, gold);
-  const frieze = canvas(1024, 128, (g, w, h) => { g.fillStyle = "#0e3f4a"; g.fillRect(0, 0, w, h); for (let x = 64; x < w; x += 128) { star(g, x, h / 2, 50, 30); g.fillStyle = "#1c6d77"; g.fill(); g.strokeStyle = "#d9b266"; g.lineWidth = 4; g.stroke(); star(g, x, h / 2, 24, 12); g.fillStyle = "#f3d58c"; g.fill(); star(g, x + 64, h / 2, 20, 9, 4); g.fill(); } }, [14, 1]);
+  const frieze = canvas(1024, 128, (g, w, h) => { g.fillStyle = "#102553"; g.fillRect(0, 0, w, h); for (let x = 64; x < w; x += 128) { star(g, x, h / 2, 50, 30); g.fillStyle = "#1f4085"; g.fill(); g.strokeStyle = "#d9b266"; g.lineWidth = 4; g.stroke(); star(g, x, h / 2, 24, 12); g.fillStyle = "#f3d58c"; g.fill(); star(g, x + 64, h / 2, 20, 9, 4); g.fill(); } }, [14, 1]);
   merged([-1, 1].map(side => at(new THREE.PlaneGeometry(long, .64), side * (W - .015), 4.62, (FRONT + BACK) / 2, -side * Math.PI / 2)), std({ map: frieze, roughness: .4 }));
 
   // Columns and arcades along both sides
@@ -224,19 +224,19 @@ export function makeMosque(scene, verses, spots) {
     const q = [0, .5, 1].map(k => (i + k) / wedges), inner = q.map(along), outer = q.map(t => along(t).add(normal(t).multiplyScalar(.34))), sh = new THREE.Shape([...inner, ...outer.reverse()]);
     for (const side of [-1, 1]) for (const z of columns) { const g = new THREE.ExtrudeGeometry(sh, { depth: .44, bevelEnabled: false }); g.translate(z + 1.7, 3.42, -.22); g.rotateY(-Math.PI / 2); g.translate(side * 5.55, 0, 0); (i % 2 ? dark : pale).push(g); }
   }
-  merged(pale, std({ color: "#f1e6cf", roughness: .6 })); merged(dark, std({ color: "#1f5d69", roughness: .5 }));
-  merged(shafts, std({ map: canvas(256, 512, (g, w, h) => marble(g, w, h, "#e6ddcf", "#6d5d4a", 11)), roughness: .18 }), true); merged(trim, gold, true); merged(arcades, plaster);
+  merged(pale, std({ color: "#eef3fd", roughness: .6 })); merged(dark, std({ color: "#1d3b7b", roughness: .5 }));
+  merged(shafts, std({ map: canvas(256, 512, (g, w, h) => marble(g, w, h, "#e4ebf7", "#4a6db0", 11)), roughness: .18 }), true); merged(trim, gold, true); merged(arcades, plaster);
 
   // Ceiling with a round opening for the dome; it faces down, so it never blocks a view from above
-  const ceilingMap = canvas(512, 512, (g, w, h) => { g.fillStyle = "#e8dcc4"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b98d3f"; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 3; g.strokeRect(34, 34, w - 68, h - 68); star(g, w / 2, h / 2, 190, 120); g.fillStyle = "#175e66"; g.fill(); g.lineWidth = 8; g.stroke(); star(g, w / 2, h / 2, 125, 75, 8, Math.PI / 8); g.fillStyle = "#e8dcc4"; g.fill(); g.stroke(); star(g, w / 2, h / 2, 66, 34); g.fillStyle = "#b98d3f"; g.fill(); for (const x of [70, w - 70]) for (const y of [70, h - 70]) { star(g, x, y, 34, 16); g.fillStyle = "#175e66"; g.fill(); } }, [1, 1]);
+  const ceilingMap = canvas(512, 512, (g, w, h) => { g.fillStyle = "#c3d4f3"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b98d3f"; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 3; g.strokeRect(34, 34, w - 68, h - 68); star(g, w / 2, h / 2, 190, 120); g.fillStyle = "#1a3672"; g.fill(); g.lineWidth = 8; g.stroke(); star(g, w / 2, h / 2, 125, 75, 8, Math.PI / 8); g.fillStyle = "#c3d4f3"; g.fill(); g.stroke(); star(g, w / 2, h / 2, 66, 34); g.fillStyle = "#b98d3f"; g.fill(); for (const x of [70, w - 70]) for (const y of [70, h - 70]) { star(g, x, y, 34, 16); g.fillStyle = "#1a3672"; g.fill(); } }, [1, 1]);
   const lid = new THREE.Shape(); lid.moveTo(-W, BACK); lid.lineTo(W, BACK); lid.lineTo(W, FRONT); lid.lineTo(-W, FRONT); const hole = new THREE.Path(); hole.absarc(0, DOME_Z, DOME, 0, Math.PI * 2, true); lid.holes.push(hole);
   const lidGeo = uv(new THREE.ShapeGeometry(lid, 48), 1.9); lidGeo.rotateX(Math.PI / 2); add(lidGeo, std({ map: ceilingMap, roughness: .9, side: THREE.FrontSide }), 0, H, 0);
   // Dome: a drum of windows, then a ribbed painted shell with a Quran ring
-  const drumMap = canvas(2048, 128, (g, w, h) => { g.fillStyle = "#0e3f4a"; g.fillRect(0, 0, w, h); g.fillStyle = GOLD; g.fillRect(0, 0, w, 7); g.fillRect(0, h - 7, w, 7); g.fillStyle = "#f3d58c"; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl"; let s = 74; do { g.font = `${s}px Amiri`; s -= 2; } while (g.measureText(verses.ring).width > w * .47); for (const x of [w / 4, w * 3 / 4]) g.fillText(verses.ring, x, h * .53); });
+  const drumMap = canvas(2048, 128, (g, w, h) => { g.fillStyle = "#102553"; g.fillRect(0, 0, w, h); g.fillStyle = GOLD; g.fillRect(0, 0, w, 7); g.fillRect(0, h - 7, w, 7); g.fillStyle = "#f3d58c"; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl"; let s = 74; do { g.font = `${s}px Amiri`; s -= 2; } while (g.measureText(verses.ring).width > w * .47); for (const x of [w / 4, w * 3 / 4]) g.fillText(verses.ring, x, h * .53); });
   drumMap.wrapS = THREE.RepeatWrapping; drumMap.repeat.x = -1;
   add(new THREE.CylinderGeometry(DOME, DOME, .62, 64, 1, true), std({ map: drumMap, side: THREE.BackSide, roughness: .6 }), 0, H + .31, DOME_Z);
   const domeMap = canvas(2048, 1024, (g, w, h) => {
-    const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, "#f7e3b0"); l.addColorStop(.16, "#d6ad5a"); l.addColorStop(.3, "#1b6d77"); l.addColorStop(1, "#0f4450"); g.fillStyle = l; g.fillRect(0, 0, w, h);
+    const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, "#fff0c4"); l.addColorStop(.12, "#d6ad5a"); l.addColorStop(.3, "#1e3f85"); l.addColorStop(1, "#11285a"); g.fillStyle = l; g.fillRect(0, 0, w, h);
     const n = 24; for (let i = 0; i < n; i++) { const x = (i + .5) * w / n; g.strokeStyle = GOLD; g.lineWidth = 7; g.beginPath(); g.moveTo(i * w / n, 0); g.lineTo(i * w / n, h); g.stroke(); g.fillStyle = "#cfe9ff"; const a = w / n * .28; g.beginPath(); g.moveTo(x - a, h * .96); g.lineTo(x - a, h * .84); g.quadraticCurveTo(x - a, h * .77, x, h * .735); g.quadraticCurveTo(x + a, h * .77, x + a, h * .84); g.lineTo(x + a, h * .96); g.fill(); g.lineWidth = 5; g.stroke(); for (let k = 0; k < 5; k++) { const y = h * (.36 + k * .078), r = 16 + k * 4; star(g, x, y, r, r * .5); g.fillStyle = k % 2 ? "#e9c877" : "#f6ecd2"; g.fill(); } }
     for (const y of [.31, .71, .985]) { g.fillStyle = GOLD; g.fillRect(0, h * y, w, 9); }
   });
@@ -298,21 +298,21 @@ export function makeMosque(scene, verses, spots) {
   merged(steps, wood, true); merged(carved, std({ map: lattice, roughness: .5 }), true);
   for (const x of [-.5, .5]) for (const z of [-.42, .27]) rail.push(at(new THREE.CylinderGeometry(.03, .035, 2.05, 10), mx + x, my + 1.02, mz + z)); for (const x of [-.5, .5]) rail.push(at(new THREE.SphereGeometry(.07, 12, 10), mx + x, 1.03, mz + 1.7));
   rail.push(at(new THREE.BoxGeometry(1.2, .1, .92), mx, my + 2.08, mz - .07), at(new THREE.ConeGeometry(.03, .3, 8), mx, my + 3.02, mz - .07)); merged(rail, gold, true);
-  const small = add(new THREE.SphereGeometry(.47, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), std({ color: "#1b6d77", roughness: .35 }), mx, my + 2.13, mz - .07, true); small.scale.y = 1.55;
+  const small = add(new THREE.SphereGeometry(.47, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), std({ color: "#1e3f85", roughness: .35 }), mx, my + 2.13, mz - .07, true); small.scale.y = 1.55;
 
   // Book stands with Qurans on both sides
-  for (const x of [-4.75, 4.75]) { const y = [.35, .85, 1.35]; merged([at(new THREE.BoxGeometry(1.1, 1.65, .05), x, .83, BACK + .08), ...y.map(q => at(new THREE.BoxGeometry(1.1, .04, .32), x, q - .12, BACK + .22)), ...[-.55, .55].map(q => at(new THREE.BoxGeometry(.04, 1.65, .32), x + q, .83, BACK + .22))], darkWood, true); const C = ["#14543a", "#7a1f2b", "#1d3f6e", "#8a6a24"]; C.forEach((c, k) => merged(y.flatMap((q, r) => [0, 1, 2, 3].map(n => at(new THREE.BoxGeometry(.055, .26, .2), x - .46 + ((n * 4 + k + r) % 16) * .061, q + .035, BACK + .22))), std({ color: c, roughness: .5 }))); }
+  for (const x of [-4.75, 4.75]) { const y = [.35, .85, 1.35]; merged([at(new THREE.BoxGeometry(1.1, 1.65, .05), x, .83, BACK + .08), ...y.map(q => at(new THREE.BoxGeometry(1.1, .04, .32), x, q - .12, BACK + .22)), ...[-.55, .55].map(q => at(new THREE.BoxGeometry(.04, 1.65, .32), x + q, .83, BACK + .22))], darkWood, true); const C = ["#162d5e", "#7a1f2b", "#1d3f6e", "#8a6a24"]; C.forEach((c, k) => merged(y.flatMap((q, r) => [0, 1, 2, 3].map(n => at(new THREE.BoxGeometry(.055, .26, .2), x - .46 + ((n * 4 + k + r) % 16) * .061, q + .035, BACK + .22))), std({ color: c, roughness: .5 }))); }
 
   // The live display beside the mihrab, with the clock above it
   const screen = document.createElement("canvas"); screen.width = 640; screen.height = 800; const screenMap = new THREE.CanvasTexture(screen); screenMap.colorSpace = THREE.SRGBColorSpace; screenMap.anisotropy = 8;
   add(new THREE.BoxGeometry(1.86, 2.3, .1), std({ color: "#15110d", roughness: .35, metalness: .4 }), -2.95, 2.27, BACK + .06, true); merged([[1.96, .05, 0, 1.17], [1.96, .05, 0, -1.17], [.05, 2.38, .97, 0], [.05, 2.38, -.97, 0]].map(([w, h, x, y]) => at(new THREE.BoxGeometry(w, h, .14), -2.95 + x, 2.27 + y, BACK + .07)), gold);
   add(new THREE.PlaneGeometry(1.76, 2.2), new THREE.MeshBasicMaterial({ map: screenMap, toneMapped: false }), -2.95, 2.27, BACK + .115);
-  const dial = canvas(512, 512, (g, w) => { const c = w / 2; g.fillStyle = "#fbf6e8"; g.beginPath(); g.arc(c, c, 250, 0, 7); g.fill(); star(g, c, c, 150, 96, 8, Math.PI / 8); g.fillStyle = "#e6f0ea"; g.fill(); g.strokeStyle = "#1b6d77"; g.lineWidth = 4; g.stroke(); g.fillStyle = "#12343a"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 58px 'Reem Kufi'"; for (let i = 1; i <= 12; i++) { const q = i * Math.PI / 6; g.fillText(i, c + Math.sin(q) * 192, c - Math.cos(q) * 192); } for (let i = 0; i < 60; i++) { const q = i * Math.PI / 30, r = i % 5 ? 234 : 226; g.lineWidth = i % 5 ? 3 : 8; g.strokeStyle = "#12343a"; g.beginPath(); g.moveTo(c + Math.sin(q) * r, c - Math.cos(q) * r); g.lineTo(c + Math.sin(q) * 244, c - Math.cos(q) * 244); g.stroke(); } });
+  const dial = canvas(512, 512, (g, w) => { const c = w / 2; g.fillStyle = "#fbf6e8"; g.beginPath(); g.arc(c, c, 250, 0, 7); g.fill(); star(g, c, c, 150, 96, 8, Math.PI / 8); g.fillStyle = "#d6e0f5"; g.fill(); g.strokeStyle = "#1e3f85"; g.lineWidth = 4; g.stroke(); g.fillStyle = "#102145"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 58px 'Reem Kufi'"; for (let i = 1; i <= 12; i++) { const q = i * Math.PI / 6; g.fillText(i, c + Math.sin(q) * 192, c - Math.cos(q) * 192); } for (let i = 0; i < 60; i++) { const q = i * Math.PI / 30, r = i % 5 ? 234 : 226; g.lineWidth = i % 5 ? 3 : 8; g.strokeStyle = "#102145"; g.beginPath(); g.moveTo(c + Math.sin(q) * r, c - Math.cos(q) * r); g.lineTo(c + Math.sin(q) * 244, c - Math.cos(q) * 244); g.stroke(); } });
   const CX = -2.95, CY = 3.84, CR = .345, face = new THREE.Group(); face.position.set(CX, CY, BACK + .05); scene.add(face);
   const part = (geo, mat, z) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; face.add(o); return o; };
   part(new THREE.TorusGeometry(CR, .035, 14, 56), gold, .04); part(new THREE.CircleGeometry(CR, 56), std({ map: dial, roughness: .5 }), .03);
   const hand = (L, w, colour, z) => { const l = L * .72, g = new THREE.PlaneGeometry(w, l); g.translate(0, l * .4, 0); return part(g, new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide }), z); };
-  const hour = hand(.28, .032, "#12343a", .045), minute = hand(.42, .022, "#12343a", .05), second = hand(.46, .009, "#b3261e", .055); part(new THREE.CircleGeometry(.025, 20), gold, .06);
+  const hour = hand(.28, .032, "#102145", .045), minute = hand(.42, .022, "#102145", .05), second = hand(.46, .009, "#b3261e", .055); part(new THREE.CircleGeometry(.025, 20), gold, .06);
 
   let shown = -1;
   return {
@@ -321,12 +321,12 @@ export function makeMosque(scene, verses, spots) {
     tick(info) {
       const s = info.t / 1000; second.rotation.z = -(Math.floor(s) % 60) * Math.PI / 30; minute.rotation.z = -(s / 60 % 60) * Math.PI / 30; hour.rotation.z = -(s / 3600 % 12) * Math.PI / 6;
       const now = Math.floor(s); if (now === shown) return; shown = now;
-      const g = screen.getContext("2d"), w = 640; g.fillStyle = "#04110f"; g.fillRect(0, 0, w, 800); g.textBaseline = "alphabetic"; g.textAlign = "center";
+      const g = screen.getContext("2d"), w = 640; g.fillStyle = "#040913"; g.fillRect(0, 0, w, 800); g.textBaseline = "alphabetic"; g.textAlign = "center";
       const text = (t, x, y, size, colour, weight = 600, align = "center") => { g.textAlign = align; g.fillStyle = colour; g.font = `${weight} ${size}px 'Reem Kufi'`; g.fillText(t, x, y, 600); };
       text(info.name, w / 2, 50, 31, "#f2cd7c"); g.shadowColor = "#ff3b2f"; g.shadowBlur = 18; text(info.clock, w / 2, 172, 128, "#ff5a48"); g.shadowBlur = 0;
-      text(info.day, w / 2, 218, 27, "#d9efe6", 400); text(info.hijri, w / 2, 252, 27, "#8ed9c0", 400); g.fillStyle = "#1c5a50"; g.fillRect(30, 270, w - 60, 3);
-      info.rows.forEach(([n, t, on], i) => { const y = 316 + i * 47; if (on) { g.fillStyle = "#0f5148"; g.fillRect(30, y - 35, w - 60, 46); } text(n, 54, y, 35, on ? "#fff3c9" : "#e8f3ee", on ? 600 : 400, "left"); text(t, w - 54, y, 37, on ? "#ffd766" : "#7fe3a9", 600, "right"); });
-      g.fillStyle = "#1c5a50"; g.fillRect(30, 624, w - 60, 3); text(`Next: ${info.next}`, w / 2, 664, 30, "#d9efe6", 400); g.shadowColor = "#39d98a"; g.shadowBlur = 14; text(info.left, w / 2, 738, 74, "#5df0a5"); g.shadowBlur = 0; text(info.caller, w / 2, 780, 26, "#f2cd7c", 400);
+      text(info.day, w / 2, 218, 27, "#d6e0f5", 400); text(info.hijri, w / 2, 252, 27, "#a8bdea", 400); g.fillStyle = "#19336b"; g.fillRect(30, 270, w - 60, 3);
+      info.rows.forEach(([n, t, on], i) => { const y = 316 + i * 47; if (on) { g.fillStyle = "#11285b"; g.fillRect(30, y - 35, w - 60, 46); } text(n, 54, y, 35, on ? "#fff3c9" : "#d6e0f5", on ? 600 : 400, "left"); text(t, w - 54, y, 37, on ? "#ffd766" : "#a2b9eb", 600, "right"); });
+      g.fillStyle = "#19336b"; g.fillRect(30, 624, w - 60, 3); text(`Next: ${info.next}`, w / 2, 664, 30, "#d6e0f5", 400); g.shadowColor = "#5580de"; g.shadowBlur = 14; text(info.left, w / 2, 738, 74, "#82a6f3"); g.shadowBlur = 0; text(info.caller, w / 2, 780, 26, "#f2cd7c", 400);
       screenMap.needsUpdate = true;
     },
   };

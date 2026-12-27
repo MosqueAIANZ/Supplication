@@ -4,34 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mosque of Ibn Azhar and Naseem</title>
-<meta name="theme-color" content="#101a30">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231c7f82' d='M4 30V16C4 9 11 7 16 2c5 5 12 7 12 14v14z'/></svg>">
+<meta name="theme-color" content="#0a1636">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231c46b4' d='M4 30V16C4 9 11 7 16 2c5 5 12 7 12 14v14z'/></svg>">
 <style>
 @font-face{font-family:"Reem Kufi";font-weight:400;src:url(fonts/reem-kufi-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Reem Kufi";font-weight:600;src:url(fonts/reem-kufi-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Amiri;src:url(fonts/amiri-arabic-400-normal.woff2) format("woff2")}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden;height:100dvh;background:#101a30;color:#fff;font:400 15px/1.4 "Reem Kufi",system-ui,sans-serif}
+html,body{height:100%}body{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;height:100dvh;background:#0a1636;color:#fff;font:400 15px/1.4 "Reem Kufi",system-ui,sans-serif}
 [hidden]{display:none!important}
-#scene{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
-header{position:fixed;inset:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px 0;display:flex;flex-wrap:wrap;justify-content:space-between;pointer-events:none;}header>div{background:#0c1526b8;border-radius:12px;padding:7px 12px;align-self:flex-start}
-h1{width:fit-content;margin:0 auto 8px;background:#0c1526b8;border-radius:12px;padding:5px 14px;font-size:16px;font-weight:600;text-align:center}header::before{content:"";order:1;flex:0 0 100%}header h1{order:0}header>div{order:2}
+#scene{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;display:block;touch-action:none;cursor:grab}
+header{position:fixed;inset:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px 0;display:flex;flex-wrap:wrap;justify-content:space-between;pointer-events:none;}header>div{background:#0a1c4c99;border-radius:12px;padding:7px 12px;align-self:flex-start}
+h1{width:fit-content;margin:0 auto 8px;background:#0a1c4c99;border-radius:12px;padding:5px 14px;font-size:16px;font-weight:600;text-align:center}header::before{content:"";order:1;flex:0 0 100%}header h1{order:0}header>div{order:2}
 #count{font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 .right{text-align:right}#clock{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
-#panel{flex:none;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#0f1a30;display:grid;gap:8px;justify-items:center;text-align:center}
-#arabic{font:400 23px/1.6 Amiri,serif;height:68px;display:grid;align-items:safe center;overflow:auto;max-width:900px;overflow-wrap:anywhere}
+#panel{flex:none;padding:10px 14px calc(12px + env(safe-area-inset-bottom));position:relative;pointer-events:none;background:linear-gradient(#0a163600,#0a1636a6 26%,#0a1636d9);text-shadow:0 1px 4px #040a1c,0 0 12px #040a1c;display:grid;gap:7px;justify-items:center;text-align:center}#panel button{pointer-events:auto;text-shadow:none}
+#arabic{font:400 23px/1.6 Amiri,serif;max-height:92px;background:#0a1c4c99;border-radius:12px;padding:2px 14px;overflow:auto;pointer-events:auto;max-width:900px;overflow-wrap:anywhere}
 #arabic.long{font-size:17px;line-height:1.6}
 #state{font-size:17px;font-weight:600;text-wrap:balance}
-#state,#mode{line-height:1.35}#ear{display:flex;align-items:center;gap:12px;max-width:520px;text-align:left}#sound{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#0f1a30;font:inherit;font-size:14px;font-weight:600;cursor:pointer}#sound:focus-visible{outline:3px solid #8fd6d3;outline-offset:2px}#mode{color:#8fd6d3}
+#state,#mode{line-height:1.35}#ear{display:flex;align-items:center;gap:12px;max-width:520px;text-align:left}#sound{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#0f1a30;font:inherit;font-size:14px;font-weight:600;cursor:pointer}#sound:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}#mode{color:#8fb6ff}
 #times{list-style:none;padding:0;display:grid;grid-template-columns:repeat(7,1fr);width:100%;max-width:640px}
 #times li{font-size:12px;color:#b9c4d8;padding:6px 0;border-radius:8px}
 #times b{display:block;font-size:15px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
 #times .on{background:#1c46b4;color:#fff}
 #views{display:flex;gap:5px;width:100%;max-width:480px}
-#views button{flex:1 0 auto;padding:0 6px;font-size:14px;min-height:44px;border:1px solid #42516f;border-radius:10px;background:none;color:#fff;font:inherit;cursor:pointer}
-#views button[aria-pressed=true]{background:#1c7f82;border-color:#1c7f82;font-weight:600}
-#views button:focus-visible{outline:3px solid #8fd6d3;outline-offset:2px}
-#record,#hint{font-size:12px;color:#b9c4d8}
+#views button{flex:1 0 auto;padding:0 6px;font-size:14px;min-height:44px;border:1px solid #6f8fd0;border-radius:10px;background:#0a1c4c99;color:#fff;font:inherit;cursor:pointer}
+#views button[aria-pressed=true]{background:#1c46b4;border-color:#1c46b4;font-weight:600}
+#views button:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
+#record,#hint{font-size:12px;color:#d5def0}#times li{color:#d5def0}
+#hide,#show{flex:none;min-height:40px;padding:0 12px;border:1px solid #6f8fd0;border-radius:10px;background:#0a1c4c99;color:#fff;font:inherit;font-size:14px;cursor:pointer}#show{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));min-height:44px}.clean #show{display:block}.clean #panel,.clean header{display:none}#hide:focus-visible,#show:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
 #nogl{position:fixed;inset:35% 20px auto;text-align:center}
 @media (max-height:560px){#record,#times,#hint{display:none}}
 </style>
@@ -47,13 +51,14 @@ h1{width:fit-content;margin:0 auto 8px;background:#0c1526b8;border-radius:12px;p
 <section id="panel">
   <p id="arabic" lang="ar" dir="rtl"></p>
   <p><span id="mode" hidden>Preview: </span><span id="state" aria-live="polite">Loading</span></p>
-  <div id="ear"><button id="sound">Listen</button><p id="hint"></p></div>
+  <div id="ear"><button id="sound">Listen</button><p id="hint"></p><button id="hide">Full view</button></div>
   <ul id="times"></ul>
   <div id="views" role="group" aria-label="What to show">
     <button data-view="live">Live</button><button data-view="adhan">Adhan</button><button data-view="sunnah">Sunnah</button><button data-view="salah">Fard</button><button data-view="dua">Dua</button><button data-view="khutbah">Khutbah</button>
   </div>
   <p id="record">&nbsp;</p>
 </section>
+<button id="show">Show controls</button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

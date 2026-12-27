@@ -1,9 +1,9 @@
-// The 12 men: real head, hand and foot meshes, and a kandoora that is one cloth reshaped as they move.
+// The 14 men: real head, hand and foot meshes, and a kandoora that is one cloth reshaped as they move.
 import * as THREE from "three";
 
 // Joints in the side plane: [towards the qibla, height, sideways]. dir and palm say how the hands turn,
 // look is how far the head bows, feet how far the feet turn over.
-const P = {
+export const P = {
   stand: { foot: [0, .1, .11], knee: [.02, .5, .1], hip: [-.01, .93, .08], neck: [-.01, 1.435, 0], head: [.035, 1.575, 0], elbow: [-.01, 1.12, .27], hand: [.185, 1.13, .035], dir: [.12, .1, -1], palm: [-1, 0, 0], look: [.38, 0, 0] },
   ruku: { foot: [0, .1, .12], knee: [-.03, .5, .12], hip: [-.15, .93, .08], neck: [.36, .995, 0], head: [.5, .985, 0], elbow: [.2, .73, .25], hand: [.05, .53, .13], dir: [.3, -1, .05], palm: [-1, -.3, 0], look: [1.3, 0, 0] },
   sujud: { foot: [-.47, .12, .12], knee: [0, .1, .13], hip: [-.13, .55, .09], neck: [.36, .27, 0], head: [.5, .125, 0], elbow: [.33, .2, .3], hand: [.52, .03, .23], dir: [1, 0, -.05], palm: [0, -1, 0], look: [1.75, 0, 0] },
@@ -18,16 +18,16 @@ P.call = { ...P.stand, elbow: [.08, 1.35, .37], hand: [.03, 1.59, .13], dir: [-.
 const TURN = { salamR: -1, salamL: 1 };
 const KEYS = Object.keys(P.stand);
 
-const SKIN = ["#c4936f", "#c99a76", "#a97652", "#b88460", "#8f5f42", "#cfa27f", "#9d6a49", "#c08d69", "#ad7a56", "#7f5238", "#c79671", "#b58160"];
-const HAIR = ["#8b8781", "#1d1510", "#221913", "#15100d", "#120d0b", "#3a271a", "#1a1310", "#57504a", "#241a14", "#0f0c0b", "#2b1d14", "#1b1411"];
-const SIZE = [1.02, 1, .97, 1.03, .985, 1.015, .96, 1.0, 1.035, .975, 1.01, .99], WIDE = [1.06, .97, 1.02, .95, 1.05, .98, 1.08, 1.03, .96, 1.0, 1.05, .98];
+const SKIN = ["#c4936f", "#c99a76", "#a97652", "#b88460", "#8f5f42", "#cfa27f", "#9d6a49", "#c08d69", "#ad7a56", "#7f5238", "#c79671", "#b58160", "#bd8963", "#c99c78"];
+const HAIR = ["#8b8781", "#1d1510", "#221913", "#15100d", "#120d0b", "#3a271a", "#1a1310", "#57504a", "#241a14", "#0f0c0b", "#2b1d14", "#1b1411", "#19110d", "#2a1c13"];
+const SIZE = [1.02, 1, .97, 1.03, .985, 1.015, .96, 1.0, 1.035, .975, 1.01, .99, 1.02, .98], WIDE = [1.06, .97, 1.02, .95, 1.05, .98, 1.08, 1.03, .96, 1.0, 1.05, .98, 1.03, .97];
 
 const mix = (a, b, t) => a + (b - a) * t;
 // Half widths of the robe, [place down the body, sideways, front to back]; 0 to 1 is neck to hip, 1 to 2 the thighs
 const BODY = [[-.09, .061, .064], [-.02, .064, .067], [.03, .086, .076], [.085, .14, .09], [.15, .182, .102], [.3, .2, .118], [.5, .188, .122], [.75, .176, .122], [.95, .186, .134], [1.1, .196, .14], [1.5, .2, .138], [2, .2, .134]];
 function wide(u) { let i = 1; while (i < BODY.length - 1 && u > BODY[i][0]) i++; const a = BODY[i - 1], b = BODY[i], t = Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))), s = t * t * (3 - 2 * t); return [mix(a[1], b[1], s), mix(a[2], b[2], s)]; }
 
-const R1 = 36, S1 = 30, R2 = 14, S2 = 30, R3 = 18, S3 = 14;
+export const R1 = 36, S1 = 30, R2 = 14, S2 = 30, R3 = 18, S3 = 14;
 function robeIndex() {
   const index = []; let base = 0;
   for (const [r, s] of [[R1, S1], [R2, S2], [R3, S3], [R3, S3]]) {
@@ -36,7 +36,7 @@ function robeIndex() {
   }
   return [new Uint16Array(index), base];
 }
-const [ROBE_INDEX, ROBE_COUNT] = robeIndex();
+export const [ROBE_INDEX, ROBE_COUNT] = robeIndex();
 
 // A path through three points with its corner rounded; gives [f, y, df, dy] for t from 0 to 2
 function bend(a, b, c, t, round) {
@@ -49,7 +49,7 @@ function bend(a, b, c, t, round) {
 }
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), m4 = new THREE.Matrix4();
-function shapeRobe(pos, cur, seed, broad) {
+export function shapeRobe(pos, cur, seed, broad) {
   let o = 0; const put = (x, y, z) => { pos[o++] = x; pos[o++] = Math.max(y, .012); pos[o++] = z; };
   const { neck, hip, knee, foot } = cur;
   const straight = Math.min(1, Math.max(0, ((knee[0] - hip[0]) * (foot[0] - knee[0]) + (knee[1] - hip[1]) * (foot[1] - knee[1])) / (.42 * .4) * .5 + .5));
@@ -99,6 +99,30 @@ function shapeRobe(pos, cur, seed, broad) {
   }
 }
 
+// Which way one hand lies: fingers along dir, palm along palm
+export function handBasis(cur, side, out, lift = 0, over = 0) {
+  v2.set(cur.dir[2] * side, cur.dir[1], -cur.dir[0]).normalize(); v3.set(-cur.palm[2] * side, -cur.palm[1], cur.palm[0]);
+  v3.addScaledVector(v2, -v3.dot(v2)).normalize(); v1.crossVectors(v2, v3).multiplyScalar(-side);
+  return out.makeBasis(v1, v2, v3).setPosition(cur.hand[2] * side - v2.x * .08, cur.hand[1] - v2.y * .08 + lift + over * .3, -cur.hand[0] - v2.z * .08 - over);
+}
+
+// The neck belongs half to the head and half to the shoulders: its lower part stays inside the collar while
+// the head bows or turns. from and to are corners in the head's own space, seen its place among the shoulders.
+export function neckCorners(from) {
+  const list = [], ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < from.length; i += 3) { const w = ease((-.05 - from[i + 1]) / .085) * ease((from[i + 2] + .068) / .02); if (w > 0) list.push([i, w]); }
+  return list;
+}
+const un = new THREE.Matrix4(), nv = new THREE.Vector3();
+export function bendNeck(from, to, list, cur, headMatrix) {
+  const uf = cur.neck[0] - cur.hip[0], uy = cur.neck[1] - cur.hip[1], l = Math.hypot(uf, uy), f = uf / l, y = uy / l; un.copy(headMatrix).invert();
+  for (const [i, w] of list) {
+    let x = from[i], z = from[i + 2] - .022; const over = Math.max(1, Math.hypot(x / .05, z / .053)); x /= over; z /= over; const h = from[i + 1] + .138;
+    nv.set(x, cur.neck[1] + y * h + f * z, -(cur.neck[0] + f * h) + y * z).applyMatrix4(un);
+    to[i] = mix(from[i], nv.x, w); to[i + 1] = mix(from[i + 1], nv.y, w); to[i + 2] = mix(from[i + 2], nv.z, w);
+  }
+}
+
 function nameplate(first, second) {
   const c = document.createElement("canvas"); c.width = 320; c.height = 110;
   const g = c.getContext("2d"); g.textAlign = "center"; g.lineJoin = "round"; g.strokeStyle = "rgba(20,12,6,.75)"; g.fillStyle = "#fff6e2";
@@ -123,7 +147,7 @@ function pageMap() {
 
 export function makePeople(scene, shapes, names, spots) {
   const bytes = (text, Kind) => new Kind(Uint8Array.from(atob(text), ch => ch.charCodeAt(0)).buffer);
-  const geo = Object.fromEntries(Object.keys(shapes).filter(k => k !== "eyes").map(k => {
+  const geo = Object.fromEntries(Object.keys(shapes).filter(k => k !== "eyes" && k !== "low").map(k => {
     const g = new THREE.BufferGeometry(), p = bytes(shapes[k].p, Int16Array), f = new Float32Array(p.length); for (let i = 0; i < p.length; i++) f[i] = p[i] / 1e4;
     g.setAttribute("position", new THREE.BufferAttribute(f, 3)); g.setIndex(new THREE.BufferAttribute(bytes(shapes[k].i, Uint16Array), 1));
     if (shapes[k].c) { const c = bytes(shapes[k].c, Uint8Array), l = new Float32Array(c.length); for (let i = 0; i < c.length; i++) l[i] = c[i] / 255; g.setAttribute("color", new THREE.BufferAttribute(l, 3)); }
@@ -135,6 +159,7 @@ export function makePeople(scene, shapes, names, spots) {
   const shade = document.createElement("canvas"); shade.width = shade.height = 64; const sg = shade.getContext("2d"), grad = sg.createRadialGradient(32, 32, 4, 32, 32, 32); grad.addColorStop(0, "rgba(20,4,4,.75)"); grad.addColorStop(1, "rgba(20,4,4,0)"); sg.fillStyle = grad; sg.fillRect(0, 0, 64, 64);
   const contact = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, depthWrite: false });
 
+  const neck = neckCorners(geo.head.attributes.position.array);
   return names.map((name, i) => {
     const g = new THREE.Group(); scene.add(g); g.scale.setScalar(SIZE[i]);
     const mesh = (geometry, material, parent = g, shadow = true) => { const o = new THREE.Mesh(geometry, material); o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o; };
@@ -143,10 +168,11 @@ export function makePeople(scene, shapes, names, spots) {
     const robePos = new THREE.BufferAttribute(new Float32Array(ROBE_COUNT * 3), 3).setUsage(THREE.DynamicDrawUsage); robeGeo.setAttribute("position", robePos);
     const robe = mesh(robeGeo, cloth); robe.frustumCulled = false;
     const head = new THREE.Group(); g.add(head); head.scale.set(.97 + (i * 5 % 7) * .011, 1, .98 + (i * 3 % 5) * .01);
-    mesh(geo.head, face, head); const beard = mesh(geo.beard, hair, head, false); beard.scale.set(1, 1 + (i % 4) * .02 - .02, 1 + (i % 3) * .012 - .008); mesh(geo.brows, hair, head, false);
+    const headGeo = new THREE.BufferGeometry(); headGeo.setIndex(geo.head.index); headGeo.setAttribute("color", geo.head.attributes.color); headGeo.setAttribute("position", geo.head.attributes.position.clone()); headGeo.setAttribute("normal", geo.head.attributes.normal.clone());
+    mesh(headGeo, face, head); let bent = 9; const beard = mesh(geo.beard, hair, head, false); beard.scale.set(1, 1 + (i % 4) * .02 - .02, 1 + (i % 3) * .012 - .008); mesh(geo.brows, hair, head, false);
     for (const at of shapes.eyes) { const e = mesh(eyeball, eye, head, false); e.position.set(...at); }
     const cap = mesh(geo.cap, i ? knit : cloth, head);
-    if (!i) {                                          // Sheikh Imam wears a ghutra and agal with his kandoora
+    if (!i) {                                          // Sheikh Imam wears a plain ghutra with his kandoora
       cap.scale.set(1.035, 1.03, 1.035);
       const rows = 16, cols = 48, p = [], idx = [];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -155,8 +181,6 @@ export function makePeople(scene, shapes, names, spots) {
         if (r < rows - 1 && c < cols - 1) { const a = r * cols + c; idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
       }
       const drape = new THREE.BufferGeometry(); drape.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); drape.setIndex(idx); drape.computeVertexNormals(); mesh(drape, cloth, head);
-      const cord = new THREE.MeshStandardMaterial({ color: "#0f0f11", roughness: .7 });
-      for (const y of [.088, .103]) { const o = mesh(new THREE.TorusGeometry(.1, .0075, 8, 40), cord, head); o.rotation.x = Math.PI / 2 + .1; o.scale.set(.93, 1.24, 1); o.position.set(0, y, .002); }
     }
     const hands = [-1, 1].map(side => { const o = mesh(geo.hand, skin, g, false); o.matrixAutoUpdate = false; return [side, o]; });
     const feet = [-1, 1].map(side => { const o = mesh(geo.foot, skin, g, false); o.scale.x = -side; return [side, o]; });
@@ -175,11 +199,10 @@ export function makePeople(scene, shapes, names, spots) {
       const breath = Math.sin(t / 1000 * 1.3 + i * 1.7) * .0025;
       if (moved > .0004 || still < 3) { still = moved > .0004 ? 0 : still + 1; shapeRobe(robePos.array, cur, i * 1.37, WIDE[i]); robePos.needsUpdate = true; robeGeo.computeVertexNormals(); }
       head.position.set(0, cur.head[1] + breath, -cur.head[0]); head.rotation.set(-cur.look[0] + breath * 4, turn, 0, "YXZ");
+      if (still < 3 || Math.abs(turn - bent) > .004) { bent = turn; head.updateMatrix(); bendNeck(geo.head.attributes.position.array, headGeo.attributes.position.array, neck, cur, head.matrix); headGeo.attributes.position.needsUpdate = true; if (still) headGeo.computeVertexNormals(); }
       for (const [side, o] of hands) {
-        v2.set(cur.dir[2] * side, cur.dir[1], -cur.dir[0]).normalize(); v3.set(-cur.palm[2] * side, -cur.palm[1], cur.palm[0]);
-        v3.addScaledVector(v2, -v3.dot(v2)).normalize(); v1.crossVectors(v2, v3).multiplyScalar(-side);
         const over = pose === "stand" || pose.startsWith?.("stand") ? (side > 0 ? .028 : 0) : 0;
-        m4.makeBasis(v1, v2, v3).setPosition(cur.hand[2] * side - v2.x * .08, cur.hand[1] - v2.y * .08 + breath + over * .3, -cur.hand[0] - v2.z * .08 - over); o.matrix.copy(m4); o.matrixWorldNeedsUpdate = true;
+        handBasis(cur, side, m4, breath, over); o.matrix.copy(m4); o.matrixWorldNeedsUpdate = true;
       }
       for (const [side, o] of feet) { o.position.set(cur.foot[2] * side * .85, cur.foot[1], -cur.foot[0]); o.rotation.set(-cur.feet[0], -side * .12 * (1 - cur.feet[0] / 3), 0); }
       const tf = cur.hip[0] - cur.neck[0], ty = cur.hip[1] - cur.neck[1], l = Math.hypot(tf, ty), nf = -ty / l, ny = tf / l;

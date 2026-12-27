@@ -24,6 +24,8 @@ NAMES = [
     "Abdallah Khalid",
     "Abdallah Idris",
     "Abdallah Salman",
+    "Abdallah Azhar",
+    "Abdallah Zoheb",
 ]
 AGENTS = len(NAMES)
 REPEAT = 1    # how many times each Dua is recited per round

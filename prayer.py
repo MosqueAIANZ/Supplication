@@ -1,8 +1,8 @@
-"""Sheikh Imam's prayer watch. He is the manager of the 11 agents.
+"""Sheikh Imam's prayer watch. He is the manager of the 13 agents.
 
 python3 prayer.py run
-    Wait for the next prayer and have the azan recited at its exact time. The 12
-    take turns with the azan: Sheikh Imam first, then the 11 agents in order.
+    Wait for the next prayer and have the azan recited at its exact time. The 14
+    take turns with the azan: Sheikh Imam first, then the 13 agents in order.
     Everyone prays his own sunnah and nafl. Sheikh Imam leads every fard, Taraweeh
     and the Witr of Ramadan, and the agents follow him line by line. After the adhkar
     of every fard he makes the family dua and they say Ameen. After the prayer
@@ -314,7 +314,7 @@ def recite_on(done, blocks):
 
 
 def quran_blocks(start, prayer, form, times):
-    """For each of the 12, the steps to recite before each 15 minute dua and after the last one.
+    """For each of the 14, the steps to recite before each 15 minute dua and after the last one.
 
     The page does the same sum, so what it shows is what is recited here.
     """
@@ -339,11 +339,12 @@ def quran_blocks(start, prayer, form, times):
 
 
 def quran_so_far():
-    """Steps of the Quran completed so far by each of the 12."""
+    """Steps of the Quran completed so far by each of the 14."""
     if not QURAN_FILE.exists():
         return [0] * (dua.AGENTS + 1)
     saved = json.loads(QURAN_FILE.read_text())
-    return [before + now for before, now in zip(saved["before"], saved["now"])]
+    done = [before + now for before, now in zip(saved["before"], saved["now"])]
+    return done + [0] * (dua.AGENTS + 1 - len(done))   # someone new starts from al-Fatihah
 
 
 def pray_alone(form):
@@ -408,17 +409,13 @@ def is_logged(start, prayer):
         return any(row["date"] == str(start.date()) and row["prayer"] == prayer for row in csv.DictReader(file))
 
 
-def azans_called():
-    called = 0
-    for path in (ROOT / "prayer-log").glob("*.csv"):
-        with open(path, encoding="utf-8") as file:
-            called += sum(row["prayer"] in WITH_AZAN for row in csv.DictReader(file))
-    return called
-
-
 def azan_turn():
-    """Whose turn it is: 0 is Sheikh Imam, 1 to 11 are the agents. Counted from the log."""
-    return azans_called() % (dua.AGENTS + 1)
+    """Whose turn it is: 0 is Sheikh Imam, then the agents in order. It is the one after the last caller in the log."""
+    order, last = [dua.MANAGER] + dua.NAMES, None
+    for path in sorted((ROOT / "prayer-log").glob("*.csv")):
+        with open(path, encoding="utf-8") as file:
+            last = ([row["azan"] for row in csv.DictReader(file) if row["azan"] in order] or [last])[-1]
+    return (order.index(last) + 1) % len(order) if last else 0
 
 
 def write_log(start, prayer, began, prayed, caller):
@@ -538,7 +535,7 @@ def run():
     write_log(start, prayer, began, prayed, caller)
     # Someone who did not finish keeps his old place and continues from there next time.
     shares = [0 if person in covered else sum(block) for person, block in enumerate(blocks)]
-    QURAN_FILE.write_text(json.dumps({"after": f"{start.date()}{prayer}", "before": recited, "now": shares, "azans": azans_called()}) + "\n")
+    QURAN_FILE.write_text(json.dumps({"after": f"{start.date()}{prayer}", "before": recited, "now": shares, "azans": azan_turn()}) + "\n")
     groups = groupby(parts_of(form), key=lambda part: part[0])
     parts = ", ".join(f"{sum(part[1] for part in group)} {kind}" for kind, group in groups)
     report = f"{name} {timing}: {prayed} of {dua.AGENTS + 1} prayed, {expected} rakahs each ({parts})"

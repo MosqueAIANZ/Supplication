@@ -1,12 +1,14 @@
-// The 3D view of Sheikh Imam and the 11 Abdallahs. Built into web/app.js with esbuild.
+// The 3D view of Sheikh Imam and the 13 Abdallahs. Built into web/app.js with esbuild.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CalculationMethod, Coordinates, PrayerTimes, SunnahTimes } from "adhan";
 import { makePeople } from "./people.js";
 import { makeMosque, MINBAR } from "./mosque.js";
+import { gather, makeCrowd, whereabouts } from "./crowd.js";
 
 // The prayer record is read from the repository this page is published from, whatever its owner is called
 const LOG = `https://raw.githubusercontent.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/main/prayer-log/`;
+const PEOPLE = 14;                                    // Sheikh Imam and the 13 Abdallahs
 const ORDER = ["tahajjud", "fajr", "ishraq", "dhuhr", "asr", "maghrib", "isha"];
 const WITH_AZAN = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 const DAY = 86400e3, query = new URLSearchParams(location.search);
@@ -128,7 +130,7 @@ const who = i => i ? data.names[i - 1] : data.imam;
 function callerFor(item) {
   const row = log[item.day + item.prayer];
   if (row && row.azan) return [data.imam, ...data.names].indexOf(row.azan);
-  return calls % 12;
+  return calls % PEOPLE;
 }
 
 function scene_at(t) {
@@ -185,7 +187,7 @@ function reciting(t, person) {
 
 // ---------- The voices ----------
 const EVERYAYAH = "https://everyayah.com/data/", ALADHAN = "https://cdn.aladhan.com/audio/adhans/";
-const RECITERS = [["Abdurrahmaan_As-Sudais_192kbps", "Abdurrahman As-Sudais"], ["Alafasy_128kbps", "Mishary Alafasy"], ["MaherAlMuaiqly128kbps", "Maher Al-Muaiqly"], ["Husary_128kbps", "Mahmoud Al-Husary"], ["Minshawy_Murattal_128kbps", "Mohamed Al-Minshawi"], ["Abdul_Basit_Murattal_192kbps", "Abdul Basit"], ["Saood_ash-Shuraym_128kbps", "Saud Ash-Shuraim"], ["Abu_Bakr_Ash-Shaatree_128kbps", "Abu Bakr Ash-Shaatree"], ["Hudhaify_128kbps", "Ali Al-Hudhaify"], ["Yasser_Ad-Dussary_128kbps", "Yasser Ad-Dussary"], ["Hani_Rifai_192kbps", "Hani Ar-Rifai"], ["Nasser_Alqatami_128kbps", "Nasser Al-Qatami"]];
+const RECITERS = [["Abdurrahmaan_As-Sudais_192kbps", "Abdurrahman As-Sudais"], ["Alafasy_128kbps", "Mishary Alafasy"], ["MaherAlMuaiqly128kbps", "Maher Al-Muaiqly"], ["Husary_128kbps", "Mahmoud Al-Husary"], ["Minshawy_Murattal_128kbps", "Mohamed Al-Minshawi"], ["Abdul_Basit_Murattal_192kbps", "Abdul Basit"], ["Saood_ash-Shuraym_128kbps", "Saud Ash-Shuraim"], ["Abu_Bakr_Ash-Shaatree_128kbps", "Abu Bakr Ash-Shaatree"], ["Hudhaify_128kbps", "Ali Al-Hudhaify"], ["Yasser_Ad-Dussary_128kbps", "Yasser Ad-Dussary"], ["Hani_Rifai_192kbps", "Hani Ar-Rifai"], ["Nasser_Alqatami_128kbps", "Nasser Al-Qatami"], ["Muhammad_Ayyoub_128kbps", "Muhammad Ayyub"], ["Muhammad_Jibreel_128kbps", "Muhammad Jibreel"]];
 const ADHANS = [[ALADHAN + "a11-mansour-al-zahrani.mp3", 131.5, "Mansour Al-Zahrani"], [ALADHAN + "a1.mp3", 213.6, "Ahmad Al-Nafees"], [ALADHAN + "a9.mp3", 257, "Mishary Alafasy"], [ALADHAN + "a2.mp3", 237.8, "Hafiz Mustafa Ozcan"], [ALADHAN + "a4.mp3", 215.2, "Mishary Alafasy"], [ALADHAN + "a7.mp3", 242.5, "Mishary Alafasy"]];
 const FAJR_ADHAN = ["https://raw.githubusercontent.com/AalianKhan/adhans/master/adhan_fajr.mp3", 242.6, "Fajr adhan recording"];
 const adhanOf = (caller, prayer) => prayer === "fajr" ? FAJR_ADHAN : ADHANS[caller % ADHANS.length];
@@ -194,7 +196,7 @@ const player = new Audio(), ahead = new Audio(); player.preload = ahead.preload 
 let listening = null, clip = null, turn = 0, busy = false, lastId = "", cursor = null, handled = 0, queue = [], placeOf = null;
 const verseFile = (person, [surah, n]) => `${EVERYAYAH}${RECITERS[person][0]}/${String(surah + 1).padStart(3, "0")}${String(n + 1).padStart(3, "0")}.mp3`;
 // The duas are one recorded voice, played a little deeper or higher so that every man sounds different
-const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15];
+const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15, 1.035, .985];
 
 function interrupt() { turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
 function listen(person) {
@@ -236,7 +238,7 @@ function pump() {
     }
     // In congregation everyone hears the one who leads; otherwise each man has his own voice
     const speaker = ["led", "khutbah", "khutbahSit", "dua"].includes(s.seg.type) ? 0 : s.seg.type === "iqamah" ? s.caller : i;
-    const at = s.t - (s.seg.type === "solo" ? (i * 5 % 12) * .95 : 0); let n = 0, left = at;
+    const at = s.t - (s.seg.type === "solo" ? (i * 5 % PEOPLE) * .95 : 0); let n = 0, left = at;
     while (n < s.seg.steps.length && left >= s.seg.steps[n][1]) left -= s.seg.steps[n++][1];
     const id = `${s.seg.start}:${n}`; if (at < 0 || !s.seg.steps[n] || id === lastId) return;
     lastId = id; const text = s.seg.steps[n][2]; if (text && text !== "…") play(speaker, { text });
@@ -269,9 +271,21 @@ function doing(t, person) {
   return { ...r, mode: clip.mode, text: clip.text, about: clip.about, ...seen };
 }
 
+// ---------- The other worshippers ----------
+let guests = {}, present = 0;
+// The gathering that is on now: from two minutes before an adhan until the last of them has gone
+function gathering(t) {
+  if (!data) return null; let item, form, e;
+  if (preview) { item = { prayer: preview.prayer, day: key(t) }; form = preview.form; e = (preview.offset + (t - preview.since) / 1000) % timeline(item.prayer, form, item.day).dur; }
+  else { const { last, next } = around(t); if (!last || !next) return null; item = next.at - t < 130e3 ? next : last; form = formFor(item.prayer, item.day); e = (t - item.at) / 1000; }
+  const id = item.day + form, tl = timeline(item.prayer, form, item.day);
+  if (!guests[id]) guests = { [id]: gather(id, form, tl, steps("Sunnah", 2, ["109", "112"]), SPOTS) };
+  return { id, tl, e, group: guests[id] };
+}
+
 // ---------- The picture ----------
 const SPOTS = [[0, -2.7]];
-[4, 4, 3].forEach((n, row) => { for (let i = 0; i < n; i++) SPOTS.push([(i - (n - 1) / 2) * .92, -.35 + row * 1.75]); });
+[5, 4, 4].forEach((n, row) => { for (let i = 0; i < n; i++) SPOTS.push([(i - (n - 1) / 2) * .92, -.35 + row * 1.75]); });
 const SKY = { night: ["#0b1630", "#23365e"], dawn: ["#3a4f86", "#e9a48a"], day: ["#4b93cf", "#cfe4ee"], dusk: ["#3b3f78", "#e58a62"] };
 function daylight(t) {
   const row = times[key(t)]; if (!row) return ["day", "day", 0, 1];
@@ -290,7 +304,7 @@ function wallDisplay(t) {
   return {
     t, name: "Mosque of Ibn Azhar and Naseem", clock: clock(t) + ":" + pad(real.getUTCSeconds()), day: date("", { weekday: "long" }), hijri: date("-u-ca-islamic-umalqura"),
     rows: ORDER.map(p => [label(p, formFor(p, today)), times[today][p], next.day === today && next.prayer === p]), next: label(next.prayer, formFor(next.prayer, next.day)),
-    left: `${pad(left / 3600 | 0)}:${pad((left / 60 | 0) % 60)}:${pad(left % 60)}`, caller: WITH_AZAN.includes(next.prayer) ? `Adhan by ${who(calls % 12)}` : "",
+    left: `${pad(left / 3600 | 0)}:${pad((left / 60 | 0) % 60)}:${pad(left % 60)}`, caller: WITH_AZAN.includes(next.prayer) ? `Adhan by ${who(calls % PEOPLE)}` : "",
   };
 }
 function stage() {
@@ -300,9 +314,9 @@ function stage() {
   window.gl = renderer;
   const room = new THREE.PMREMGenerator(renderer); const studio = room.fromScene(new RoomEnvironment(), .04).texture; scene.environment = studio; scene.environmentIntensity = .32;
   const hemi = new THREE.HemisphereLight("#eef3ff", "#2c4688", 1), sun = new THREE.DirectionalLight("#fff", 1);
-  sun.position.set(-4.5, 10, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 22 }); sun.shadow.normalBias = .03; sun.shadow.bias = -.0005;
+  sun.position.set(-4.5, 10, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 22 }); sun.shadow.normalBias = .03; sun.shadow.bias = -.0005;
   const glow = new THREE.PointLight("#ffe2ba", 1, 22, 1.4), front = new THREE.PointLight("#ffdcae", 1, 9, 1.6); glow.position.set(0, 4.6, .2); front.position.set(0, 2.6, -4.2); scene.add(hemi, sun, glow, front);
-  const mosque = makeMosque(scene, data.wall, SPOTS), men = makePeople(scene, data.people, [data.imam, ...data.names], SPOTS);
+  const mosque = makeMosque(scene, data.wall, SPOTS), men = makePeople(scene, data.people, [data.imam, ...data.names], SPOTS), crowd = makeCrowd(scene, data.people, SPOTS);
   let [angle, lift, zoom] = (query.get("look") || ".3,.2,1").split(",").map(Number), drag = null;
   const fingers = new Map(); let pinch = 0;
   canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); drag = [e.clientX, e.clientY]; pinch = 0; });
@@ -322,7 +336,7 @@ function stage() {
     if (hit >= 0) { listen(hit); words(now()); }
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.min(1.5, Math.max(.45, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
-  let free = 0, reflect = false, mirrored = 9, lastSky = "", sharp = 2, pace = 1 / 60, frames = 0;
+  let back = 0, free = 0, reflect = false, mirrored = 9, lastSky = "", sharp = 2, pace = 1 / 60, frames = 0;
   return (t, dt) => {
     const w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, sharp);
     // On a slow phone, draw fewer pixels rather than move in jerks
@@ -331,12 +345,14 @@ function stage() {
     // The hall fills the whole screen; the controls float over the carpet, so the view is framed for the part above them
     const clear = document.body.classList.contains("clean") ? h * .88 : Math.max(h * .5, $("state").getBoundingClientRect().top); free = free && !query.has("still") ? free + (clear - free) * .12 : clear;
     const aspect = w / free; camera.aspect = aspect; camera.setViewOffset(w, free, 0, 0, w, h);
-    const dist = Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1)) * zoom;
+    const g = gathering(t), [here, rows] = g ? crowd.update(g.id, g.group, g.tl, g.e, dt, stepAt, camera.position) : crowd.update(); present = here;
+    const wanted = rows ? (rows + 4.6) / (Math.cos(angle) * Math.cos(lift) || 1) : 0; back = query.has("still") ? wanted : back + (wanted - back) * (1 - Math.exp(-dt * .8));      // stand far enough back to see the last row
+    const dist = Math.min(18, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * zoom;
     camera.position.set(Math.sin(angle) * Math.cos(lift) * dist, 1.35 + Math.sin(lift) * dist, .3 + Math.cos(angle) * Math.cos(lift) * dist); camera.position.x = Math.min(4.7, Math.max(-4.7, camera.position.x)); camera.lookAt(0, 2.3 - lift * 2.2, -.6);
     camera.updateProjectionMatrix();
     const [s1, s2, f, light] = daylight(t), skyKey = s1 + s2 + f.toFixed(2);
     if (skyKey !== lastSky) {
-      lastSky = skyKey; mosque.glass.color.set(SKY[s1][1]).lerp(new THREE.Color(SKY[s2][1]), f).multiplyScalar(.6 + light * .5);
+      lastSky = skyKey; mosque.yardMat.color.setScalar(.22 + light * .85); mosque.glass.color.set(SKY[s1][1]).lerp(new THREE.Color(SKY[s2][1]), f).multiplyScalar(.6 + light * .5);
       hemi.intensity = .42 + light * .42; hemi.color.set("#ffe2b8").lerp(new THREE.Color("#ffffff"), light); sun.intensity = 1 + light * 1.5; sun.color.set("#ffd9a3").lerp(new THREE.Color("#fff6e8"), light); glow.intensity = 34 - 16 * light; front.intensity = 9 - 4 * light; mosque.halo.opacity = .85 - light * .35; mosque.beam.opacity = light * .3; mosque.tint.opacity = light * .55; mosque.lampBody.color.setScalar(1.25 - light * .3); if (Math.abs(light - mirrored) > .12) { mirrored = light; reflect = true; }
     }
     mosque.tick(wallDisplay(t));
@@ -350,7 +366,7 @@ function stage() {
         if (seg.type === "iqamah") pose = "stand";
         if (seg.type === "dua") pose = "dua";
         if (seg.type === "led") pose = stepAt(seg.steps, st - (i ? .7 + (i % 4) * .08 : 0))[0];
-        if (seg.type === "solo") pose = stepAt(seg.steps, st - (i * 5 % 12) * .95)[0];
+        if (seg.type === "solo") pose = stepAt(seg.steps, st - (i * 5 % PEOPLE) * .95)[0];
         if (seg.type.startsWith("khutbah") && !i) { place = [MINBAR[0], MINBAR[1] - .1, MINBAR[2]]; facing = Math.PI; pose = seg.type === "khutbah" ? "up" : "sit"; }
       }
       update(pose, place, facing, k, t);
@@ -371,7 +387,7 @@ function words(t) {
   const s0 = !preview && last && WITH_AZAN.includes(last.prayer) && !log[last.day + last.prayer] && t - last.at < 20 * 60e3;
   const left = Math.ceil((next.at - t) / 1000), pad = n => String(n).padStart(2, "0");
   $("nextName").textContent = `${label(next.prayer, formFor(next.prayer, next.day))} at ${clock(next.at)}`;
-  $("by").textContent = WITH_AZAN.includes(next.prayer) ? `Adhan by ${who((calls + (s0 ? 1 : 0)) % 12)}` : "";
+  $("by").textContent = WITH_AZAN.includes(next.prayer) ? `Adhan by ${who((calls + (s0 ? 1 : 0)) % PEOPLE)}` : "";
   $("count").textContent = `${pad(left / 3600 | 0)}:${pad((left / 60 | 0) % 60)}:${pad(left % 60)}`;
   $("clock").textContent = new Date(t).toISOString().slice(11, 19);
   const s = scene_at(t);
@@ -393,6 +409,7 @@ function words(t) {
   if ($("arabic").textContent !== arabic) { $("arabic").textContent = arabic; $("arabic").hidden = !arabic; }
   $("arabic").className = arabic.length > 90 ? "long" : "";
   if (!hint) hint = s && s.seg.type === "solo" && listening !== null ? `Listening to ${who(listening)}` : "Tap anyone to hear him";
+  if (present) hint += `. ${PEOPLE + present} in the mosque`;
   $("hint").textContent = hint + (listening !== null && clip?.voice ? `. Voice: ${clip.voice}` : "");
   const sound = listening === null ? `Listen to ${who(chosen)}` : "Stop sound"; if ($("sound").textContent !== sound) $("sound").textContent = sound; $("mode").hidden = !preview;
   const today = key(t), mark = today + (last ? last.prayer + last.day : "");
@@ -410,8 +427,8 @@ async function readLog() {
       const [date, prayer, due, began, prayed, azan] = line.split(","); if (!/^\d{4}-/.test(date)) continue;
       found[date + prayer] = latest = { date, prayer, due, began, prayed, azan }; if (WITH_AZAN.includes(prayer)) count++;
     }
-    log = found; calls = count;
-    const place = await fetch(LOG + "quran.json"); if (place.ok) { progress = await place.json(); if (progress.azans) calls = progress.azans; }
+    log = found; calls = count; const by = Object.values(found).findLast(r => r.azan); if (by) calls = [data.imam, ...data.names].indexOf(by.azan) + 1;
+    const place = await fetch(LOG + "quran.json"); if (place.ok) { progress = await place.json(); if (progress.azans !== undefined) calls = progress.azans; }
     $("record").textContent = latest ? `Last recorded on GitHub: ${title(latest.prayer)}, due ${latest.due.slice(0, 5)}, began ${latest.began.slice(0, 5)}, ${latest.prayed} prayed` : "Nothing recorded on GitHub yet";
   } catch { $("record").textContent = "The GitHub record could not be loaded"; }
 }
@@ -421,7 +438,7 @@ function show(view) {
   interrupt();
   if (view === "live") { preview = null; return pump(); }
   const [prayer, form, type] = { adhan: ["dhuhr", "dhuhr", "azan"], sunnah: ["dhuhr", "dhuhr", "solo"], salah: ["dhuhr", "dhuhr", "led"], khutbah: ["dhuhr", "jumuah", "khutbah"], dua: ["dhuhr", "dhuhr", "dua"] }[view];
-  preview = { prayer, form, since: now(), caller: calls % 12, offset: timeline(prayer, form, key(now())).out.find(s => s.type === type).start };
+  preview = { prayer, form, since: now(), caller: calls % PEOPLE, offset: timeline(prayer, form, key(now())).out.find(s => s.type === type).start };
   pump();
 }
 
@@ -445,7 +462,7 @@ async function start() {
     const v = query.get("view"); if (v) { show(v); preview.offset += +query.get("still"); }
     const t = now(); words(t); for (let i = 0; i < 2; i++) draw(t, 60); window.ready = true; return;
   }
-  window.mosque = { times, info: () => window.gl?.info.render, audio: () => ({ listening, clip, queue: queue.length, cursor, busy, playing: !player.paused, time: player.currentTime }), reciting, begins: () => Object.fromEntries(Object.keys(data.forms).map(f => [f, Math.ceil(timeline(ORDER.find(p => f.endsWith(p)) || "dhuhr", f, f === "ramadan isha" ? "2027-02-12" : "2027-01-01").dur)])), dua: total(ownDua), quran: () => quran };
+  window.mosque = { times, gathering, present: () => present, whereabouts: (p, g, tl, e) => whereabouts(p, g, tl, e, stepAt), info: () => window.gl?.info.render, audio: () => ({ listening, clip, queue: queue.length, cursor, busy, playing: !player.paused, time: player.currentTime }), reciting, begins: () => Object.fromEntries(Object.keys(data.forms).map(f => [f, Math.ceil(timeline(ORDER.find(p => f.endsWith(p)) || "dhuhr", f, f === "ramadan isha" ? "2027-02-12" : "2027-01-01").dur)])), dua: total(ownDua), quran: () => quran };
   show("live"); await Promise.race([readLog(), new Promise(r => setTimeout(r, 2500))]); setInterval(readLog, 5 * 60e3);
   let before = performance.now(), spoke = 0;
   const loop = ts => { const dt = Math.min(.1, (ts - before) / 1000); before = ts; const t = now(); if (draw) draw(t, Math.max(dt, 0)); if (ts - spoke > 200) { spoke = ts; words(t); } requestAnimationFrame(loop); };

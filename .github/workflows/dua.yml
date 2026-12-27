@@ -1,7 +1,7 @@
 name: Dua
 
 on:
-  # No schedule: the 12 already make these duas every 15 minutes in the prayer job.
+  # No schedule: the 14 already make these duas every 15 minutes in the prayer job.
   workflow_dispatch:          # adds a "Run workflow" button
 
 permissions:
@@ -32,6 +32,8 @@ jobs:
           - {agent: 9, name: Khalid}
           - {agent: 10, name: Idris}
           - {agent: 11, name: Salman}
+          - {agent: 12, name: Azhar}
+          - {agent: 13, name: Zoheb}
     steps:
       - uses: actions/checkout@v7
       - run: python3 dua.py ${{ matrix.agent }}

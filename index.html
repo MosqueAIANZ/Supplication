@@ -35,7 +35,7 @@ h1{width:fit-content;margin:0 auto 8px;background:#0a1c4c99;border-radius:12px;p
 #views button[aria-pressed=true]{background:#1c46b4;border-color:#1c46b4;font-weight:600}
 #views button:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
 #record,#hint{font-size:12px;color:#d5def0}#times li{color:#d5def0}
-#hide,#show{flex:none;min-height:40px;padding:0 12px;border:1px solid #6f8fd0;border-radius:10px;background:#0a1c4c99;color:#fff;font:inherit;font-size:14px;cursor:pointer}#show{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));min-height:44px}.clean #show{display:block}.clean #panel,.clean header{display:none}#hide:focus-visible,#show:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
+#more{display:grid;gap:5px;flex:none}#hide,#turn,#show{flex:none;min-height:40px;padding:0 12px;border:1px solid #6f8fd0;border-radius:10px;background:#0a1c4c99;color:#fff;font:inherit;font-size:14px;cursor:pointer}#show{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));min-height:44px}.clean #show{display:block}.clean #panel,.clean header{display:none}#turn:focus-visible,#hide:focus-visible,#show:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
 #nogl{position:fixed;inset:35% 20px auto;text-align:center}
 @media (max-height:560px){#record,#times,#hint{display:none}}
 </style>
@@ -51,7 +51,7 @@ h1{width:fit-content;margin:0 auto 8px;background:#0a1c4c99;border-radius:12px;p
 <section id="panel">
   <p id="arabic" lang="ar" dir="rtl"></p>
   <p><span id="mode" hidden>Preview: </span><span id="state" aria-live="polite">Loading</span></p>
-  <div id="ear"><button id="sound">Listen</button><p id="hint"></p><button id="hide">Full view</button></div>
+  <div id="ear"><button id="sound">Listen</button><p id="hint"></p><div id="more"><button id="turn">See the entrance</button><button id="hide">Full view</button></div></div>
   <ul id="times"></ul>
   <div id="views" role="group" aria-label="What to show">
     <button data-view="live">Live</button><button data-view="adhan">Adhan</button><button data-view="sunnah">Sunnah</button><button data-view="salah">Fard</button><button data-view="dua">Dua</button><button data-view="khutbah">Khutbah</button>

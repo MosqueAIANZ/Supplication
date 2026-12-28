@@ -329,7 +329,7 @@ function stage() {
   });
   for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => { fingers.delete(e.pointerId); pinch = 0; const f = [...fingers.values()][0]; if (f) drag = [f.clientX, f.clientY]; });
   const view = { on: false, mix: 0, angle: 0, lift: .1, zoom: 1 };       // the other view, from the mihrab to the main entrance
-  const swap = () => { [angle, view.angle] = [view.angle, angle]; [lift, view.lift] = [view.lift, lift]; [zoom, view.zoom] = [view.zoom, zoom]; view.on = !view.on; $("turn").textContent = view.on ? "See the mihrab" : "See the entrance"; };
+  const swap = () => { [angle, view.angle] = [view.angle, angle]; [lift, view.lift] = [view.lift, lift]; [zoom, view.zoom] = [view.zoom, zoom]; view.on = !view.on; $("turn").textContent = view.on ? "See mihrab" : "See door"; };
   $("turn").onclick = swap; if (query.has("door")) { swap(); view.mix = 1; }
   let tap = null;                                      // tap a man to follow his recitation
   canvas.addEventListener("pointerdown", e => { tap = [e.clientX, e.clientY]; });

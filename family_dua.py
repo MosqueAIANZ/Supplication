@@ -90,10 +90,13 @@ DUAS = [
 ]
 
 
+# Praise and salawat ask for nothing, so no Ameen follows them
+PRAISE = ["الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", "وَالْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", SALAWAT]
+
+
 def lines():
-    """Everything the Imam says, with an Ameen after each dua."""
-    praise = {"الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", "وَالْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", SALAWAT}
-    return [line for _, dua in DUAS for text in dua for line in ([text] if text in praise else [text, AMEEN])]
+    """Everything the Imam says, with everyone's Ameen after each dua."""
+    return [line for _, dua in DUAS for text in dua for line in ([text] if text in PRAISE else [text, AMEEN])]
 
 
 def own():

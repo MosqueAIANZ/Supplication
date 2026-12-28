@@ -59,6 +59,10 @@ function steps(kind, rakahs, surahs) {
 const total = s => s.reduce((sum, x) => sum + x[1], 0);
 const talk = (lines, pose = "sit", secs = 0) => lines.map(l => [pose, secs || say(l), l]);
 
+// A line of the family dua after a fard. The Imam says it and the whole mosque answers Ameen, both in one recording.
+const withAmeen = l => data.voice["ameen:" + l];
+const answered = l => withAmeen(l) ? [["dua", withAmeen(l)[2], l], ["dua", withAmeen(l)[1] - withAmeen(l)[2] + .6, data.ameen]] : talk([l], "dua");
+
 // Tonight's share of the Quran for Taraweeh: 20 rakahs, over the whole month one completion
 const TARAWEEH_SECONDS = 3400;
 function taraweeh(day) {
@@ -100,7 +104,7 @@ function build(prayer, form, day) {
       if (prayer === "asr") add("rest", "Evening adhkar", counted(data.evening));
     }
     if (kind === "Fard") for (let n = 1; n <= data.asmaTimes; n++) add("rest", `The names of Allah, Asma ul Husna, ${n} of ${data.asmaTimes}`, talk(data.asma, "sit"));
-    if (kind === "Fard") data.familyDua.forEach(([about, lines]) => add("dua", about, [...talk(lines, "dua"), ["dua", 2, data.ameen]]));
+    if (kind === "Fard") data.familyDua.forEach(([about, lines]) => add("dua", about, lines.flatMap(answered)));
   }
   return { out, dur: t };
 }
@@ -203,6 +207,9 @@ const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15, 
 let unheard = true;
 function interrupt() { turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
 function listen(person) {
+  // While everyone hears the same thing, tapping another man must not break it off; "Stop sound" still does
+  const s = listening !== null && person !== null && busy && clip?.src && scene_at(now());
+  if (s && !["solo", "rest"].includes(s.seg.type)) { chosen = listening = person; return; }
   interrupt();
   if (person === null || person === listening) { listening = null; return; }
   chosen = listening = person;
@@ -224,7 +231,7 @@ function play(person, item) {
     };
     player.src = item.src;
     player.preservesPitch = player.mozPreservesPitch = player.webkitPreservesPitch = !recorded; player.defaultPlaybackRate = player.playbackRate = recorded ? TONE[person] : 1;
-    if (item.from > 3) player.onloadedmetadata = () => { if (mine === turn && item.from < player.duration) player.currentTime = item.from; }; else player.onloadedmetadata = null;
+    if (item.from > (item.together ? .7 : 3)) player.onloadedmetadata = () => { if (mine === turn && item.from < player.duration) player.currentTime = item.from; }; else player.onloadedmetadata = null;
     player.play().catch(error => { if (mine === turn && error.name === "NotAllowedError") { listen(null); unheard = true; } });
     return;
   }
@@ -244,7 +251,13 @@ function pump() {
     const at = s.t - (s.seg.type === "solo" ? (i * 5 % PEOPLE) * .95 : 0); let n = 0, left = at;
     while (n < s.seg.steps.length && left >= s.seg.steps[n][1]) left -= s.seg.steps[n++][1];
     const id = `${s.seg.start}:${n}`; if (at < 0 || !s.seg.steps[n] || id === lastId) return;
-    lastId = id; const text = s.seg.steps[n][2]; if (text && text !== "…") play(speaker, { text });
+    const before = lastId; lastId = id; const text = s.seg.steps[n][2];
+    if (s.seg.type === "dua") {                         // whoever was tapped, the Imam is heard and everyone's Ameen
+      const answer = text === data.ameen; if (answer && before === `${s.seg.start}:${n - 1}`) return;   // it was in the recording just played
+      const line = answer ? s.seg.steps[n - 1][2] : text, both = withAmeen(line);
+      if (both) return play(0, { text: line, src: "voice/" + both[0], voice: "Sheikh Imam, and everyone together", together: true, from: left + (answer ? both[2] : 0) });
+    }
+    if (text && text !== "…") play(speaker, { text });
     return;
   }
   const r = reciting(t, i); if (!r || !quran) return;
@@ -412,7 +425,7 @@ function words(t) {
   if (s) {
     const { seg } = s, imam = ["led", "khutbah", "khutbahSit"].includes(seg.type);
     state = imam ? `${data.imam} ${seg.label}` : ["azan", "iqamah"].includes(seg.type) ? `${who(s.caller)} ${seg.label}` : seg.type === "dua" ? `${data.imam} makes dua: ${seg.label}` : seg.label;
-    if (seg.type !== "solo") { const step = stepAt(seg.steps, s.t); arabic = step[2]; if (step[3]) state += `, ${step[3]}`; }
+    if (seg.type !== "solo") { const step = stepAt(seg.steps, s.t); arabic = step[2]; if (step[3]) state += `, ${step[3]}`; if (seg.type === "dua" && arabic === data.ameen) state = "Everyone says Ameen together"; }
     else if (listening !== null) arabic = clip?.text || (clip?.place && quran ? quran.verses[clip.place[0]][clip.place[1]] : "");
   } else {
     const r = doing(t, chosen), name = who(chosen);
@@ -425,6 +438,7 @@ function words(t) {
   if ($("state").textContent !== state) $("state").textContent = state;
   if ($("arabic").textContent !== arabic) { $("arabic").textContent = arabic; $("arabic").hidden = !arabic; }
   $("arabic").className = arabic.length > 90 ? "long" : "";
+  if (!hint && s && s.seg.type === "dua" && !unheard) hint = "The Imam makes dua and everyone says Ameen";
   if (!hint) hint = s && s.seg.type === "solo" && listening !== null ? `Listening to ${who(listening)}` : unheard ? "Tap anywhere for sound" : "Tap anyone to hear him";
   if (present) hint += `. ${PEOPLE + present} in the mosque`;
   if (unheard) hint = "Tap anywhere for sound";

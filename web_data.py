@@ -24,7 +24,7 @@ data = {
     "sajdahs": sorted([int(surah), number] for surah, number in p.PROSTRATIONS),
     "seconds": {p.verse(*place.split(":")[:1], int(place.split(":")[1])): secs for place, secs in
                 json.loads((p.ROOT / "web-src" / "imam_seconds.json").read_text()).items()},
-    "wall": {"band": p.verse(2, 43), "ring": " ".join(p.verse(24, 35).lstrip("۞").split()[:4]).rstrip("ۚ")},
+    "wall": {"door": p.verse(15, 46), "band": p.verse(2, 43), "ring": " ".join(p.verse(24, 35).lstrip("۞").split()[:4]).rstrip("ۚ")},
     "adhkar": p.ADHKAR, "morning": p.morning_or_evening("fajr"), "evening": p.morning_or_evening("asr"),
     "taraweeh": {nights: p.taraweeh_edges(nights) for nights in (29, 30)}, "answer": p.AFTER_AZAN,
 }

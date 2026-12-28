@@ -2,7 +2,7 @@
 // They are one light mesh drawn many times: each pose is a row of a texture, and the graphics chip blends two rows.
 import * as THREE from "three";
 import { P, shapeRobe, handBasis, neckCorners, bendNeck, shapeThroat, throatIndex, THROAT_RINGS, THROAT_SIDES, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
-import { DOOR_Z } from "./mosque.js";
+import { DOOR_Z, FRONT } from "./mosque.js";
 
 const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, PITCH = .92, ROW = 1.75, FIRST = -.35, ROWS = 6;
 const NAMES = ["stand", "ruku", "up", "raise", "sujud", "sit", "dua", "salamR", "salamL"], WALK = NAMES.length;
@@ -35,7 +35,7 @@ export function gather(id, form, tl, own, spots) {
   comes.sort((a, b) => a - b);
   // Nobody walks through anybody: each one waits outside, or in his place, until his way is free
   const waits = (list, me, from, inward) => {
-    let t = from; const at = (q, e) => along(q, inward ? (e - q.t) * q.speed : q.reach.at(-1) - (e - q.t) * q.speed), time = me.reach.at(-1) / me.speed;
+    let t = from; const at = (q, e) => along(q, inward ? (e - q.t) * q.speed : (e - q.t) * q.speed), time = me.reach.at(-1) / me.speed;
     for (let tries = 0; tries < 60; tries++) {
       me.t = t; const near = list.filter(q => q.t < t + time && t < q.t + q.reach.at(-1) / q.speed); let hit = false;
       for (let e = t; e < t + time && !hit; e += .3) { const a = at(me, e); hit = near.some(q => { if (e < q.t || e > q.t + q.reach.at(-1) / q.speed) return false; const b = at(q, e); return Math.hypot(a[0] - b[0], a[1] - b[1]) < .62; }); }
@@ -43,10 +43,15 @@ export function gather(id, form, tl, own, spots) {
     }
     list.push(me); return t;
   };
-  const inside = [], people = comes.map((at, i) => {
+  const inside = [], done = [], people = comes.map((at, i) => {
     const [x, z] = places[i], side = x < -.1 ? -1 : x > .1 ? 1 : rnd() < .5 ? -1 : 1, lane = z + .8 + rnd() * .14, aisle = side * (6.5 + rnd() * .35);
-    const path = [[side * 9.2, DOOR_Z + (rnd() - .5) * .5], [aisle, DOOR_Z + (rnd() - .5) * .3], [aisle, lane], [x, lane], [x, z]], reach = [0]; for (let k = 1; k < path.length; k++) reach.push(reach[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
-    const speed = SPEED * (.9 + rnd() * .22); at = waits(inside, { path, reach, speed }, at, true); const walk = reach.at(-1) / speed, there = at + walk, alone = [], slow = rnd() * .5, before = Math.max(there + 2, call + 4 + rnd() * 25);
+    // most use the main entrance: straight up the empty rows to their place, and out again along the side
+    const gate = rnd() < .6 ? (rnd() - .5) * 1.3 : side * (3.7 + (rnd() - .5) * .6), main = rnd() < .78, away = rnd() < .65, sum = path => { const r = [0]; for (let k = 1; k < path.length; k++) r.push(r[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1])); return r; };
+    const byDoor = [[side * 9.2, DOOR_Z + (rnd() - .5) * .5], [aisle, DOOR_Z + (rnd() - .5) * .3], [aisle, lane], [x, lane], [x, z]];
+    const path = main ? [[gate, FRONT + 3], [gate, FRONT - 1.6], [x, Math.max(z + 2.2, 10.6)], [x, z]] : byDoor, reach = sum(path);
+    const out = away ? [[x, z], [x, lane], [aisle, lane], [aisle, 11.7], [side * 4.8, 11.7], [gate, FRONT - 1.8], [gate, FRONT + 3]] : byDoor.toReversed(), outReach = sum(out);
+    const speed = SPEED * (.9 + rnd() * .22); for (const q of done) if (q.main && q.z < z - .5 && Math.abs(q.x - x) < .6) at = Math.max(at, q.there - (z - q.z) / q.speed + 1.5 - reach.at(-1) / speed);   // whoever goes further forward passes first
+    at = waits(inside, { path, reach, speed }, at, true); const walk = reach.at(-1) / speed, there = at + walk, alone = [], slow = rnd() * .5, before = Math.max(there + 2, call + 4 + rnd() * 25);
     let leave;
     if (!led.length) { alone.push(there + 2, there + ownTime + 6 + rnd() * 8); leave = alone[1] + ownTime + 5 + rnd() * 120; }
     else {
@@ -57,9 +62,9 @@ export function gather(id, form, tl, own, spots) {
       else if (r < .8) leave = duaEnd + 3 + rnd() * 50;
       else { alone.push(duaEnd + 4 + rnd() * 20); leave = alone.at(-1) + ownTime + 4 + rnd() * 20; }
     }
-    return { at, there, walk, speed, path, reach, alone, leave, slow, x, z, side };
+    const p = { at, there, walk, speed, path, reach, out: { path: out, reach: outReach }, gone: outReach.at(-1) / speed, main, alone, leave, slow, x, z, side }; done.push(p); return p;
   });
-  const outside = []; for (const p of [...people].sort((a, b) => a.leave - b.leave)) p.leave = waits(outside, { path: p.path, reach: p.reach, speed: p.speed }, p.leave + 1.5, false) - 1.5;
+  const outside = []; for (const p of [...people].sort((a, b) => a.leave - b.leave)) p.leave = waits(outside, { ...p.out, speed: p.speed }, p.leave + 1.5, false) - 1.5;
   return { people, own, ownTime, n };
 }
 
@@ -69,13 +74,13 @@ function along({ path, reach }, d) {
 }
 // Where one of them is at a moment: null if not in the mosque, or [x, z, facing, pose, distance walked]
 export function whereabouts(p, g, tl, e, stepAt) {
-  const long = p.reach.at(-1), RISE = 1.5;
-  if (e < p.at || e > p.leave + RISE + p.walk) return null;
+  const RISE = 1.5;
+  if (e < p.at || e > p.leave + RISE + p.gone) return null;
   const coming = e < p.there;
   if (coming || e > p.leave + RISE) {
-    const d = coming ? (e - p.at) * p.speed : long - (e - p.leave - RISE) * p.speed, way = coming ? 1 : -1, m = [-.35, -.12, .12, .35].map(o => along(p, d + o)), x = m.reduce((s, q) => s + q[0], 0) / 4, z = m.reduce((s, q) => s + q[1], 0) / 4;
-    const a = along(p, d - .3), b = along(p, d + .3), dx = (b[0] - a[0]) * way, dz = (b[1] - a[1]) * way;
-    return [x, z, Math.hypot(dx, dz) < .05 ? 0 : Math.atan2(-dx, -dz), "walk", coming ? d : long - d];
+    const way = coming ? p : p.out, d = (e - (coming ? p.at : p.leave + RISE)) * p.speed, m = [-.35, -.12, .12, .35].map(o => along(way, d + o)), x = m.reduce((s, q) => s + q[0], 0) / 4, z = m.reduce((s, q) => s + q[1], 0) / 4;
+    const a = along(way, d - .3), b = along(way, d + .3), dx = b[0] - a[0], dz = b[1] - a[1];
+    return [x, z, Math.hypot(dx, dz) < .05 ? 0 : Math.atan2(-dx, -dz), "walk", d];
   }
   let pose = "sit";
   if (e > p.leave || e < p.there + .9) pose = "up";

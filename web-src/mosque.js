@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const DOOR_Z = 3.3;
-const W = 7.6, BACK = -5.2, FRONT = 13, H = 6.2, DOME = 3.5, DOME_Z = .2;
+export const FRONT = 20;                                  // the wall with the main entrance
+const W = 7.6, BACK = -5.2, H = 6.2, DOME = 3.5, DOME_Z = .2;
 export const MINBAR = [2.55, -4.35, 1.12];
 const GOLD = "#c79a45";
 
@@ -122,11 +123,11 @@ export function makeMosque(scene, verses, spots) {
   const velvet = (map, bump, o) => new THREE.MeshPhysicalMaterial({ ...same(map, { bumpScale: bump }), roughness: 1, sheen: 1, sheenRoughness: .42, sheenColor: new THREE.Color("#2c4fb8"), envMapIntensity: .5, ...o });
   // rows end 0.62 behind each line of men; the pattern repeats every 1.75
   const near = 3.15 + .62, far = near - 1.75 * 5 + .3, CW = .92 * 11.5;
-  const rug = canvas(512, 974, carpet, [11.5, (near - far) / 1.75]); rug.offset.x = .25; const rug2 = rug.clone(); rug2.repeat.set(11.5, 4);
+  const rug = canvas(512, 974, carpet, [11.5, (near - far) / 1.75]); rug.offset.x = .25; const rug2 = rug.clone(); rug2.repeat.set(11.5, 8);
   add(new THREE.PlaneGeometry(CW, near - far).rotateX(-Math.PI / 2), velvet(rug, 1.2), 0, .005, (near + far) / 2);
-  add(new THREE.PlaneGeometry(CW, 7).rotateX(-Math.PI / 2), velvet(rug2, 1.2), 0, .005, near + 3.5);
+  add(new THREE.PlaneGeometry(CW, 14).rotateX(-Math.PI / 2), velvet(rug2, 1.2), 0, .005, near + 7);
   const edging = canvas(1024, 128, (g, w, h) => { g.fillStyle = "#0a1a45"; g.fillRect(0, 0, w, h); for (const y of [8, h - 16]) { g.fillStyle = "#c9a35a"; g.fillRect(0, y, w, 8); } vine(g, 0, h / 2, w, h / 2, 62, "#c9a35a", "#6d8fd8", "#f0dfb4"); pile(g, w, h, .08, 14); }, [6, 1]), edges = [];
-  const run = near + 7 - far; for (const side of [-1, 1]) edges.push(at(new THREE.PlaneGeometry(run, .3).rotateX(-Math.PI / 2), side * (CW / 2 - .15), .009, far + run / 2, Math.PI / 2)); edges.push(at(new THREE.PlaneGeometry(CW, .3).rotateX(-Math.PI / 2), 0, .01, far + .15));
+  const run = near + 14 - far; for (const side of [-1, 1]) edges.push(at(new THREE.PlaneGeometry(run, .3).rotateX(-Math.PI / 2), side * (CW / 2 - .15), .009, far + run / 2, Math.PI / 2)); edges.push(at(new THREE.PlaneGeometry(CW, .3).rotateX(-Math.PI / 2), 0, .01, far + .15), at(new THREE.PlaneGeometry(CW, .3).rotateX(-Math.PI / 2), 0, .01, near + 13.85));
   merged(edges, velvet(edging, 1));
   // One thick velvet mat for every man, with a fringe at both ends
   const matMap = [false, true].map(imam => canvas(640, imam ? 1120 : 1216, (g, w, h) => prayerMat(g, w, h, imam)));
@@ -187,7 +188,7 @@ export function makeMosque(scene, verses, spots) {
   const glass = new THREE.MeshBasicMaterial({ map: windowMap, toneMapped: true });
   const pane = (w, h) => { const g = new THREE.ShapeGeometry(archShape(w, h), 20), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / (h + w * .76)); return g; };
   merged([-6.1, 6.1].map(x => at(pane(1.1, 1.9), x, 1, BACK - .12)), glass);
-  const sideShape = new THREE.Shape(), long = FRONT - BACK; sideShape.moveTo(0, 0); sideShape.lineTo(0, H); sideShape.lineTo(long, H); sideShape.lineTo(long, 0); const bays = [1.9, 5.2, 8.5, 11.8, 15.1];
+  const sideShape = new THREE.Shape(), long = FRONT - BACK; sideShape.moveTo(0, 0); sideShape.lineTo(0, H); sideShape.lineTo(long, H); sideShape.lineTo(long, 0); const bays = [1.9, 5.2, 8.5, 11.8, 15.1, 18.4, 21.7];
   const DOOR = bays.splice(2, 1)[0];                      // one bay on each side is a doorway instead of a window
   for (const s of bays) sideShape.holes.push(outline(1.5, 2, s, 1.05)); sideShape.holes.push(outline(1.8, 2.05, DOOR, .001));
   const beside = [[BACK, BACK + DOOR - 1], [BACK + DOOR + 1, FRONT]];
@@ -217,14 +218,34 @@ export function makeMosque(scene, verses, spots) {
   }
   merged(arches, gold, true); merged(paths, std({ color: "#aebfe0", roughness: .8 })); merged(views, yardMat);
 
+  const lattice = canvas(256, 256, (g, w, h) => { g.fillStyle = "#4b2a18"; g.fillRect(0, 0, w, h); for (let y = 0; y <= h; y += 64) for (let x = 0; x <= w; x += 64) { star(g, x + 32, y + 32, 29, 17); g.strokeStyle = "#b98a48"; g.lineWidth = 3; g.stroke(); star(g, x + 32, y + 32, 13, 7); g.fillStyle = "#8a5a2c"; g.fill(); } }, [2.2, 2.2]);
+  // The main entrance facing the qibla: three open arches, a welcome from the Quran (15:46), and shelves for shoes
+  const back = (g, z = FRONT) => { g.rotateY(Math.PI); g.translate(0, 0, z); return g; }, gates = [[0, 2.3, 2.2], [-3.7, 1.7, 2], [3.7, 1.7, 2]];
+  const gateWall = new THREE.Shape(); gateWall.moveTo(-W, 0); gateWall.lineTo(-W, H); gateWall.lineTo(W, H); gateWall.lineTo(W, 0); for (const [x, w, h] of gates) gateWall.holes.push(outline(w, h, x, .001));
+  add(back(uv(new THREE.ShapeGeometry(gateWall, 20), 3)), new THREE.MeshStandardMaterial({ map: stone.map, roughness: .35 }), 0, 0, 0);
+  const jambs = [], doors = [], tilesLow = [], carved3 = [], trims = [], blocks = [new THREE.BoxGeometry(11.6, .06, .07), new THREE.BoxGeometry(11.6, .06, .07)];
+  for (const [x, w, h] of gates) {
+    for (const [extra, depth, list] of [[.34, .08, carved3], [.12, .16, jambs]]) { const q = archShape(w + extra * 2, h + extra * .15); q.holes.push(outline(w, h, 0, .001)); const g = new THREE.ExtrudeGeometry(q, { depth, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 1, curveSegments: 18 }); g.translate(x, 0, -.01); list.push(back(g)); }
+    for (const e of [-1, 1]) { const d = new THREE.BoxGeometry(w / 2, h + .1, .06); d.translate(-e * w / 4, (h + .1) / 2, 0); d.rotateY(e * 1.35); doors.push(at(d, x + e * (w / 2 + .02), 0, FRONT + .1)); }
+  }
+  for (const [a, b] of [[-W, -4.9], [-2.5, -1.5], [1.5, 2.5], [4.9, W]]) { const d = uv(new THREE.PlaneGeometry(b - a, .95), 1.2); d.translate((a + b) / 2, .475, .012); tilesLow.push(back(d)); const t = new THREE.BoxGeometry(b - a, .05, .07); t.translate((a + b) / 2, .97, .03); trims.push(back(t)); }
+  blocks.forEach((g, i) => { g.translate(0, [4.3, 4.94][i], .03); trims.push(back(g)); });
+  const flat = (w, h, x, y) => { const g = new THREE.PlaneGeometry(w, h), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i), p.getY(i)); g.translate(x, y, .02); return back(g); };
+  merged([flat(14.8, .6, 0, 5.42), flat(1.6, 2.9, 6.5, 2.65), flat(1.6, 2.9, -6.5, 2.65)], stuccoMat(.8, .8)); merged(carved3, stuccoMat(1.6, 1.6), true); merged(jambs, gold, true); merged(trims, gold); merged(tilesLow, dadoMat); merged(doors, std({ map: lattice, roughness: .5 }), true);
+  add(back(new THREE.PlaneGeometry(11.6, .6)), std({ map: script(verses.door, 2048, 106, 84, "#0a1f57", "#f3d58c"), roughness: .5 }), 0, 4.62, -.03);
+  const crest = []; for (let k = 0; k < 3; k++) { crest.push(back(tier(W * 2, k))); }; merged(crest, std({ color: "#dbe6fb", roughness: .7 }));
+  merged([at(new THREE.PlaneGeometry(W * 2 + 4, 4).rotateX(-Math.PI / 2), 0, -.004, FRONT + 2)], std({ color: "#aebfe0", roughness: .8 })); merged([-6.4, 0, 6.4].map(x => at(back(new THREE.PlaneGeometry(6.4, 5.2), 0), x, 2.6, FRONT + 3.8)), yardMat);
+  const racks = [], shoes = [[], [], []]; for (const s of [-1, 1]) { const x = s * 6.55, z = FRONT - .28; for (const y of [.06, .42, .78]) racks.push(at(new THREE.BoxGeometry(1.7, .04, .36), x, y + 1e-3, z)); for (const q of [-.85, .85]) racks.push(at(new THREE.BoxGeometry(.04, .86, .36), x + q, .43, z)); for (const [r, y] of [.08, .44, .8].entries()) for (let i = 0; i < 6; i++) if ((i * 7 + r * 3 + (s > 0)) % 5) for (const f of [-.055, .055]) { const g = new THREE.SphereGeometry(.5, 8, 6).scale(.09, .09, .25); shoes[(i + r) % 3].push(at(g, x - .68 + i * .27 + f, y + .035, z)); } }
+  merged(racks, wood, true); ["#2a1c14", "#5b3a22", "#15171c"].forEach((c, k) => merged(shoes[k], std({ color: c, roughness: .6 })));
+
   // Columns and arcades along both sides
-  const columns = [-3.6, -.2, 3.2, 6.6], shafts = [], trim = [], arcades = [];
+  const columns = [-3.6, -.2, 3.2, 6.6, 10, 13.4, 16.8], shafts = [], trim = [], arcades = [];
   for (const side of [-1, 1]) {
     for (const z of columns) {
       shafts.push(at(new THREE.CylinderGeometry(.2, .23, 2.7, 24), side * 5.55, 1.65, z));
       trim.push(at(new THREE.CylinderGeometry(.36, .21, .34, 8), side * 5.55, 3.15, z), at(new THREE.BoxGeometry(.74, .1, .74), side * 5.55, 3.37, z), at(new THREE.CylinderGeometry(.27, .36, .26, 8), side * 5.55, .16, z), at(new THREE.TorusGeometry(.225, .025, 8, 24).rotateX(Math.PI / 2), side * 5.55, 2.94, z));
     }
-    const s = new THREE.Shape(); s.moveTo(-5.3, 0); s.lineTo(-5.3, H - 3.42); s.lineTo(8.3, H - 3.42); s.lineTo(8.3, 0);
+    const s = new THREE.Shape(); s.moveTo(-5.3, 0); s.lineTo(-5.3, H - 3.42); s.lineTo(FRONT, H - 3.42); s.lineTo(FRONT, 0);
     for (const z of columns) s.holes.push(new THREE.Path([...archShape(2.75, .12, .5).getPoints(18)].map(p => new THREE.Vector2(p.x + z + 1.7, p.y + .001))));
     s.holes.push(new THREE.Path([...archShape(2.4, .1, .4).getPoints(18)].map(p => new THREE.Vector2(p.x + 6.95, p.y + .001)))); s.holes.pop();
     arcades.push(at(new THREE.ExtrudeGeometry(s, { depth: .4, bevelEnabled: false, curveSegments: 18 }), 0, 0, 0));
@@ -274,6 +295,7 @@ export function makeMosque(scene, verses, spots) {
     merged(metal, gold); merged(lamps, lampGlass); merged(drops, crystal);
     const s = new THREE.Sprite(halo); s.position.set(x, y + .05, z); s.scale.setScalar(3.1 * size); scene.add(s);
   };
+  chandelier(0, 5.45, 10.2, .7, [[1, -.12, 16], [.62, .2, 10]], H); chandelier(0, 5.5, 15.6, .6, [[.9, -.12, 14], [.5, .2, 8]], H);
   chandelier(0, 4.55, DOME_Z, 1.1, [[1.15, -.12, 20], [.78, .2, 14], [.42, .48, 8]], H + .62 + DOME * .9);
   for (const x of [-3.6, 3.6]) chandelier(x, 4.75, -2.6, .62, [[.75, -.1, 12], [.42, .22, 8]], H);
   for (const x of [-3.6, 3.6]) chandelier(x, 4.75, 4.6, .62, [[.75, -.1, 12], [.42, .22, 8]], H);
@@ -306,7 +328,6 @@ export function makeMosque(scene, verses, spots) {
   const [mx, mz, my] = MINBAR, steps = [], carved = [], rail = [];
   for (let i = 0; i < 5; i++) steps.push(at(new THREE.BoxGeometry(.95, my / 5 * (i + 1), .3), mx, my / 10 * (i + 1), mz + 1.45 - i * .28));
   steps.push(at(new THREE.BoxGeometry(.95, my, .75), mx, my / 2, mz - .1));
-  const lattice = canvas(256, 256, (g, w, h) => { g.fillStyle = "#4b2a18"; g.fillRect(0, 0, w, h); for (let y = 0; y <= h; y += 64) for (let x = 0; x <= w; x += 64) { star(g, x + 32, y + 32, 29, 17); g.strokeStyle = "#b98a48"; g.lineWidth = 3; g.stroke(); star(g, x + 32, y + 32, 13, 7); g.fillStyle = "#8a5a2c"; g.fill(); } }, [2.2, 2.2]);
   for (const x of [-.5, .5]) { const s = new THREE.Shape(); s.moveTo(-.45, 0); s.lineTo(-.45, my + .85); s.lineTo(.3, my + .85); s.lineTo(1.7, .95); s.lineTo(1.7, 0); const g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(mx + x + .025, 0, mz); carved.push(g); }
   merged(leaves, std({ map: lattice, roughness: .5 }), true); merged(steps, wood, true); merged(carved, std({ map: lattice, roughness: .5 }), true);
   for (const x of [-.5, .5]) for (const z of [-.42, .27]) rail.push(at(new THREE.CylinderGeometry(.03, .035, 2.05, 10), mx + x, my + 1.02, mz + z)); for (const x of [-.5, .5]) rail.push(at(new THREE.SphereGeometry(.07, 12, 10), mx + x, 1.03, mz + 1.7));

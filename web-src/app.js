@@ -316,7 +316,7 @@ function stage() {
   const room = new THREE.PMREMGenerator(renderer); const studio = room.fromScene(new RoomEnvironment(), .04).texture; scene.environment = studio; scene.environmentIntensity = .32;
   const hemi = new THREE.HemisphereLight("#eef3ff", "#2c4688", 1), sun = new THREE.DirectionalLight("#fff", 1);
   sun.position.set(-4.5, 10, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 22 }); sun.shadow.normalBias = .03; sun.shadow.bias = -.0005;
-  const glow = new THREE.PointLight("#ffe2ba", 1, 22, 1.4), front = new THREE.PointLight("#ffdcae", 1, 9, 1.6); glow.position.set(0, 4.6, .2); front.position.set(0, 2.6, -4.2); scene.add(hemi, sun, glow, front);
+  const glow = new THREE.PointLight("#ffe2ba", 1, 22, 1.4), front = new THREE.PointLight("#ffdcae", 1, 9, 1.6); glow.position.set(0, 4.6, .2); front.position.set(0, 2.6, -4.2); const rear = new THREE.PointLight("#ffe2ba", 1, 20, 1.4); rear.position.set(0, 4.6, 13); scene.add(hemi, sun, sun.target, glow, front, rear);
   const mosque = makeMosque(scene, data.wall, SPOTS), men = makePeople(scene, data.people, [data.imam, ...data.names], SPOTS), crowd = makeCrowd(scene, data.people, SPOTS);
   let [angle, lift, zoom] = (query.get("look") || ".3,.2,1").split(",").map(Number), drag = null;
   const fingers = new Map(); let pinch = 0;
@@ -328,6 +328,9 @@ function stage() {
     angle = Math.min(1.45, Math.max(-1.45, angle));
   });
   for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => { fingers.delete(e.pointerId); pinch = 0; const f = [...fingers.values()][0]; if (f) drag = [f.clientX, f.clientY]; });
+  const view = { on: false, mix: 0, angle: 0, lift: .1, zoom: 1 };       // the other view, from the mihrab to the main entrance
+  const swap = () => { [angle, view.angle] = [view.angle, angle]; [lift, view.lift] = [view.lift, lift]; [zoom, view.zoom] = [view.zoom, zoom]; view.on = !view.on; $("turn").textContent = view.on ? "See the mihrab" : "See the entrance"; };
+  $("turn").onclick = swap; if (query.has("door")) { swap(); view.mix = 1; }
   let tap = null;                                      // tap a man to follow his recitation
   canvas.addEventListener("pointerdown", e => { tap = [e.clientX, e.clientY]; });
   canvas.addEventListener("pointerup", e => {
@@ -347,15 +350,22 @@ function stage() {
     const clear = document.body.classList.contains("clean") ? h * .88 : Math.max(h * .5, $("state").getBoundingClientRect().top); free = free && !query.has("still") ? free + (clear - free) * .12 : clear;
     const aspect = w / free; camera.aspect = aspect; camera.setViewOffset(w, free, 0, 0, w, h);
     const g = gathering(t), [here, rows] = g ? crowd.update(g.id, g.group, g.tl, g.e, dt, stepAt, camera.position) : crowd.update(); present = here;
-    const wanted = rows ? (rows + 4.6) / (Math.cos(angle) * Math.cos(lift) || 1) : 0; back = query.has("still") ? wanted : back + (wanted - back) * (1 - Math.exp(-dt * .8));      // stand far enough back to see the last row
-    const dist = Math.min(18, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * zoom;
-    camera.position.set(Math.sin(angle) * Math.cos(lift) * dist, 1.35 + Math.sin(lift) * dist, .3 + Math.cos(angle) * Math.cos(lift) * dist); camera.position.x = Math.min(4.7, Math.max(-4.7, camera.position.x)); camera.lookAt(0, 2.3 - lift * 2.2, -.6);
+    const [turned, raised, near] = view.on ? [view.angle, view.lift, view.zoom] : [angle, lift, zoom], wanted = rows ? (rows + 4.6) / (Math.cos(turned) * Math.cos(raised) || 1) : 0; back = query.has("still") ? wanted : back + (wanted - back) * (1 - Math.exp(-dt * .8));      // stand far enough back to see the last row
+    const dist = Math.min(18, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * near;
+    camera.position.set(Math.sin(turned) * Math.cos(raised) * dist, 1.35 + Math.sin(raised) * dist, .3 + Math.cos(turned) * Math.cos(raised) * dist); camera.position.x = Math.min(4.7, Math.max(-4.7, camera.position.x)); const aim = new THREE.Vector3(0, 2.3 - raised * 2.2, -.6); camera.fov = 46;
+    view.mix = Math.min(1, Math.max(0, view.mix + (view.on ? 1 : -1) * dt / 1.8)); const over = view.mix * view.mix * (3 - 2 * view.mix);
+    if (over > 0) {
+      const [a, l, m] = view.on ? [angle, lift, zoom] : [view.angle, view.lift, view.zoom], from = new THREE.Vector3(.7, 3.35, -4), to = from.clone().add(new THREE.Vector3(-Math.sin(a) * 10, -.6 - l * 10, Math.cos(a) * 10));
+      camera.position.lerp(from, over); aim.lerp(to, over); camera.fov = 46 + (Math.min(64, 50 * m) - 46) * over;
+    }
+    if (Math.abs(sun.target.position.z - over * 9) > .01) { sun.target.position.z = over * 9; sun.position.z = 5.5 + over * 9; sun.target.updateMatrixWorld(); }
+    camera.lookAt(aim);
     if (query.get("cam")) { const c = query.get("cam").split(",").map(Number); camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.fov = c[6]; camera.clearViewOffset(); camera.aspect = w / h; }   // for checking details
     camera.updateProjectionMatrix();
     const [s1, s2, f, light] = daylight(t), skyKey = s1 + s2 + f.toFixed(2);
     if (skyKey !== lastSky) {
       lastSky = skyKey; mosque.yardMat.color.setScalar(.22 + light * .85); mosque.glass.color.set(SKY[s1][1]).lerp(new THREE.Color(SKY[s2][1]), f).multiplyScalar(.6 + light * .5);
-      hemi.intensity = .42 + light * .42; hemi.color.set("#ffe2b8").lerp(new THREE.Color("#ffffff"), light); sun.intensity = 1 + light * 1.5; sun.color.set("#ffd9a3").lerp(new THREE.Color("#fff6e8"), light); glow.intensity = 34 - 16 * light; front.intensity = 9 - 4 * light; mosque.halo.opacity = .85 - light * .35; mosque.beam.opacity = light * .3; mosque.tint.opacity = light * .55; mosque.lampBody.color.setScalar(1.25 - light * .3); if (Math.abs(light - mirrored) > .12) { mirrored = light; reflect = true; }
+      hemi.intensity = .42 + light * .42; hemi.color.set("#ffe2b8").lerp(new THREE.Color("#ffffff"), light); sun.intensity = 1 + light * 1.5; sun.color.set("#ffd9a3").lerp(new THREE.Color("#fff6e8"), light); glow.intensity = 34 - 16 * light; rear.intensity = 34 - 16 * light; front.intensity = 9 - 4 * light; mosque.halo.opacity = .85 - light * .35; mosque.beam.opacity = light * .3; mosque.tint.opacity = light * .55; mosque.lampBody.color.setScalar(1.25 - light * .3); if (Math.abs(light - mirrored) > .12) { mirrored = light; reflect = true; }
     }
     mosque.tick(wallDisplay(t));
     const s = scene_at(t), k = 1 - Math.exp(-dt * 5);

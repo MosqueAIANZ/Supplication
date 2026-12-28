@@ -1,10 +1,10 @@
 // The other worshippers. For every prayer a different number walk in, join the rows, pray and leave again.
 // They are one light mesh drawn many times: each pose is a row of a texture, and the graphics chip blends two rows.
 import * as THREE from "three";
-import { P, shapeRobe, handBasis, neckCorners, bendNeck, shapeThroat, throatIndex, THROAT_RINGS, THROAT_SIDES, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
-import { DOOR_Z, FRONT } from "./mosque.js";
+import { P, shapeRobe, handBasis, neckCorners, bendNeck, shapeThroat, throatIndex, THROAT_RINGS, THROAT_SIDES, shinShape, shinMatrix, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
+import { DOOR_Z, FRONT, PITCH } from "./mosque.js";
 
-const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, PITCH = .92, ROW = 1.75, FIRST = -.35, ROWS = 6;
+const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, ROW = 1.75, FIRST = -.35, ROWS = 6;
 const NAMES = ["stand", "ruku", "up", "raise", "sujud", "sit", "dua", "salamR", "salamL"], WALK = NAMES.length;
 const ROBES = ["#f6f4ee", "#f6f4ee", "#f3f1ea", "#fbfaf6", "#f6f4ee", "#efe6d2", "#dfe5ee", "#cfd8e6", "#d8cdb8", "#b9c3d2", "#8d97a8", "#e6e0d4"];
 const SKINS = ["#c4936f", "#a97652", "#b88460", "#8f5f42", "#cfa27f", "#7a4d33", "#c79671", "#6b432c", "#d6ab8a"], HAIRS = ["#15100d", "#221913", "#120d0b", "#3a271a", "#57504a", "#8b8781", "#1a1310"], CAPS = ["#fbf9f3", "#fbf9f3", "#fbf9f3", "#efe9da", "#e4e9f2", "#2f3f66", "#3b3027"];
@@ -19,7 +19,7 @@ function placesLeft(spots) {
   const all = [];
   for (let r = 0; r < ROWS; r++) {
     const z = FIRST + r * ROW, taken = spots.filter(s => Math.abs(s[1] - z) < .1).map(s => s[0]), half = taken.length % 2 || !taken.length ? 0 : .5;
-    for (let k = -5 + half; k <= 5 - half; k++) { const x = k * PITCH; if (!taken.some(t => Math.abs(t - x) < .5)) all.push([x, z, r]); }
+    for (let k = -6 + half; k <= 6 - half; k++) { const x = k * PITCH; if (!taken.some(t => Math.abs(t - x) < PITCH * .6)) all.push([x, z, r]); }
   }
   return all.sort((a, b) => a[2] - b[2] || Math.abs(a[0]) - Math.abs(b[0]));
 }
@@ -31,7 +31,7 @@ export function gather(id, form, tl, own, spots) {
   if (!led.length) n = 2 + rnd() * 5 | 0; else if (form === "jumuah") n = places.length - (rnd() * 4 | 0); else if (form.startsWith("ramadan")) n = form.endsWith("isha") ? places.length - (rnd() * 8 | 0) : 8 + rnd() * 12 | 0;
   else n = (form.endsWith("fajr") ? 22 : 28) + rnd() * (places.length - 28) | 0;
   const start = led.length ? led[0].start : 0, end = led.length ? led.at(-1).start + led.at(-1).dur : 0, stand = tl.out.find(s => s.type === "iqamah")?.start ?? start, duas = tl.out.filter(s => s.type === "dua"), duaEnd = Math.max(end, duas.length ? duas.at(-1).start + duas.at(-1).dur : 0);   // in Ramadan they stay for Taraweeh and Witr
-  const comes = []; for (let i = 0; i < n; i++) comes.push(led.length ? (rnd() < .1 ? start - 16 + rnd() * 14 : -110 + Math.pow(rnd(), .8) * (stand + 80)) : 10 + rnd() * 420);
+  const comes = []; for (let i = 0; i < n; i++) comes.push(led.length ? (rnd() < .1 ? start - 16 + rnd() * 14 : -20 + Math.pow(rnd(), .8) * (stand - 10)) : 10 + rnd() * 420);
   comes.sort((a, b) => a - b);
   // Nobody walks through anybody: each one waits outside, or in his place, until his way is free
   const waits = (list, me, from, inward) => {
@@ -50,19 +50,20 @@ export function gather(id, form, tl, own, spots) {
     const byDoor = [[side * 9.2, DOOR_Z + (rnd() - .5) * .5], [aisle, DOOR_Z + (rnd() - .5) * .3], [aisle, lane], [x, lane], [x, z]];
     const path = main ? [[gate, FRONT + 3], [gate, FRONT - 1.6], [x, Math.max(z + 2.2, 10.6)], [x, z]] : byDoor, reach = sum(path);
     const out = away ? [[x, z], [x, lane], [aisle, lane], [aisle, 11.7], [side * 4.8, 11.7], [gate, FRONT - 1.8], [gate, FRONT + 3]] : byDoor.toReversed(), outReach = sum(out);
-    const speed = SPEED * (.9 + rnd() * .22); for (const q of done) if (q.main && q.z < z - .5 && Math.abs(q.x - x) < .6) at = Math.max(at, q.there - (z - q.z) / q.speed + 1.5 - reach.at(-1) / speed);   // whoever goes further forward passes first
+    const speed = SPEED * (.9 + rnd() * .22); for (const q of done) if (q.main && q.z < z - .5 && Math.abs(q.x - x) < .5) at = Math.max(at, q.there - (z - q.z) / q.speed + 1.5 - reach.at(-1) / speed);   // whoever goes further forward passes first
     at = waits(inside, { path, reach, speed }, at, true); const walk = reach.at(-1) / speed, there = at + walk, alone = [], slow = rnd() * .5, before = Math.max(there + 2, call + 4 + rnd() * 25);
     let leave;
     if (!led.length) { alone.push(there + 2, there + ownTime + 6 + rnd() * 8); leave = alone[1] + ownTime + 5 + rnd() * 120; }
     else {
-      if (form !== "jumuah" && before + ownTime < stand - 3) alone.push(before);
+      // Two rakahs before sitting (Bukhari 444), and no voluntary prayer after Fajr and Asr (Bukhari 586)
+      const closed = form.endsWith("fajr") || form === "asr"; if (before + ownTime < stand - 3) alone.push(before);
       const r = rnd();
       if (r < .25) leave = end + 25 + rnd() * 90;
-      else if (r < .55) { alone.push(end + 25 + rnd() * 90); leave = alone.at(-1) + ownTime + 4 + rnd() * 25; }
-      else if (r < .8) leave = duaEnd + 3 + rnd() * 50;
+      else if (r < .55 && !closed) { alone.push(end + 25 + rnd() * 90); leave = alone.at(-1) + ownTime + 4 + rnd() * 25; }
+      else if (r < .8 || closed) leave = duaEnd + 3 + rnd() * 50;
       else { alone.push(duaEnd + 4 + rnd() * 20); leave = alone.at(-1) + ownTime + 4 + rnd() * 20; }
     }
-    const p = { at, there, walk, speed, path, reach, out: { path: out, reach: outReach }, gone: outReach.at(-1) / speed, main, alone, leave, slow, x, z, side }; done.push(p); return p;
+    const p = { at, there, walk, speed, path, reach, out: { path: out, reach: outReach }, gone: outReach.at(-1) / speed, main, alone, until: alone[0] < start || !led.length ? alone[0] : stand, leave, slow, x, z, side }; done.push(p); return p;
   });
   const outside = []; for (const p of [...people].sort((a, b) => a.leave - b.leave)) p.leave = waits(outside, { ...p.out, speed: p.speed }, p.leave + 1.5, false) - 1.5;
   return { people, own, ownTime, n };
@@ -83,7 +84,7 @@ export function whereabouts(p, g, tl, e, stepAt) {
     return [x, z, Math.hypot(dx, dz) < .05 ? 0 : Math.atan2(-dx, -dz), "walk", d];
   }
   let pose = "sit";
-  if (e > p.leave || e < p.there + .9) pose = "up";
+  if (e > p.leave || e < p.until) pose = "up";            // nobody sits before he has prayed
   else {
     const mine = p.alone.find(s => e >= s && e < s + g.ownTime);
     if (mine !== undefined) pose = stepAt(g.own, e - mine)[0];
@@ -103,6 +104,7 @@ export function makeCrowd(scene, shapes, spots) {
     return [k, { g, c: s.c && Float32Array.from(bytes(s.c, Uint8Array), v => v / 255) }];
   }));
   const throat = new THREE.BufferGeometry(); throat.setIndex(throatIndex()); throat.setAttribute("position", new THREE.BufferAttribute(new Float32Array(THROAT_RINGS * THROAT_SIDES * 3), 3)); low.throat = { g: throat };
+  low.shin = { g: shinShape(7, 1) };
   low.eye = { g: new THREE.SphereGeometry(.0135, 6, 4) };
   const pick = [], index = [], part = [], colour = []; let base = 0, from = 0;
   for (const [rows, segs, keep] of [[R1, S1, [0, 1, 2, 3, 4, 6, 8, 11, 14, 18, 22, 26, 29, 31, 32, 33, 34, 35]], [R2, S2, [0, 3, 6, 9, 11, 13]], [R3, S3, [0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17]], [R3, S3, [0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17]]]) {
@@ -111,7 +113,7 @@ export function makeCrowd(scene, shapes, spots) {
     base += keep.length * n; from += rows * segs;
   }
   for (let i = 0; i < base; i++) { part.push(0); colour.push(1, 1, 1); }
-  const bits = [["head", 1], ["throat", 1], ["beard", 2], ["cap", 3], ["eye", 4, 0], ["eye", 4, 1], ["hand", 1, -1], ["hand", 1, 1], ["foot", 1, -1], ["foot", 1, 1]].map(([name, kind, side]) => {
+  const bits = [["head", 1], ["throat", 1], ["beard", 2], ["cap", 3], ["eye", 4, 0], ["eye", 4, 1], ["hand", 1, -1], ["hand", 1, 1], ["foot", 1, -1], ["foot", 1, 1], ["shin", 1, -1], ["shin", 1, 1]].map(([name, kind, side]) => {
     const { g, c } = low[name], n = g.attributes.position.count, flip = (name === "hand" && handBasis(P.stand, side, new THREE.Matrix4()).determinant() < 0) || (name === "foot" && side > 0), ix = g.index.array;
     for (let i = 0; i < ix.length; i += 3) index.push(base + ix[i], base + ix[i + (flip ? 2 : 1)], base + ix[i + (flip ? 1 : 2)]);
     for (let i = 0; i < n; i++) { part.push(kind); colour.push(...(c ? c.slice(i * 3, i * 3 + 3) : [1, 1, 1])); }
@@ -130,7 +132,7 @@ export function makeCrowd(scene, shapes, spots) {
     for (const i of pick) put(v.set(full[i * 3], full[i * 3 + 1], full[i * 3 + 2]), new THREE.Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]));
     for (const { name, g, side } of bits) {
       const hand = arms ? arms[side > 0 ? 1 : 0] : cur;
-      if (name === "hand") handBasis(hand, side, m); else if (name === "foot") { const f = feet ? feet[side > 0 ? 1 : 0] : [cur.foot[0], cur.foot[1], cur.feet[0]]; m.compose(v.set(cur.foot[2] * side * .85, f[1], -f[0]), q.setFromEuler(new THREE.Euler(-f[2], -side * .12 * (1 - f[2] / 3), 0)), new THREE.Vector3(-side, 1, 1)); }
+      if (name === "hand") handBasis(hand, side, m, 0, cur === P.stand && side > 0 ? .028 : 0); else if (name === "shin") { const f = feet ? feet[side > 0 ? 1 : 0] : [cur.foot[0], cur.foot[1]]; shinMatrix([f[0], f[1], cur.foot[2]], [cur.knee[0] + (feet ? f[0] * .45 + .03 : 0), cur.knee[1], cur.knee[2]], side, m); } else if (name === "foot") { const f = feet ? feet[side > 0 ? 1 : 0] : [cur.foot[0], cur.foot[1], cur.feet[0]]; m.compose(v.set(cur.foot[2] * side * .85, f[1], -f[0]), q.setFromEuler(new THREE.Euler(-f[2], -side * .12 * (1 - f[2] / 3), 0)), new THREE.Vector3(-side, 1, 1)); }
       else { m.compose(v.set(0, cur.head[1], -cur.head[0]), q.setFromEuler(new THREE.Euler(-cur.look[0], turn, 0, "YXZ")), one); if (name === "eye") m.multiply(new THREE.Matrix4().makeTranslation(...shapes.eyes[side])); }
       if (name === "throat") { shapeThroat(g.attributes.position.array, cur, m); g.computeVertexNormals(); m.identity(); }
       if (name === "head") { bendNeck(upright, g.attributes.position.array, neck, cur, m); g.computeVertexNormals(); }
@@ -185,7 +187,7 @@ export function makeCrowd(scene, shapes, spots) {
         }
         const f = s.want === "walk" ? s.f : s.f * s.f * (3 - 2 * s.f); pose.setXYZ(i, s.a, s.b, f);
         m.compose(v.set(w[0], 0, w[1]), q.setFromAxisAngle(up, w[2]), one.setScalar(size[i])); men.setMatrixAt(i, m); one.setScalar(1);
-        const flat = ["sit", "dua", "sujud", "salamR", "salamL"].includes(w[3]); m.makeScale(.85, 1, flat ? 1.05 : .75).setPosition(w[0], .0145, w[1] - (flat ? .05 : 0)); under.setMatrixAt(i, m);
+        const flat = ["sit", "dua", "sujud", "salamR", "salamL"].includes(w[3]); m.makeScale(.72, 1, flat ? 1.05 : .75).setPosition(w[0], .0145, w[1] - (flat ? .05 : 0)); under.setMatrixAt(i, m);
       }
       men.visible = under.visible = inside > 0; men.instanceMatrix.needsUpdate = under.instanceMatrix.needsUpdate = pose.needsUpdate = true; return [inside, far];
     },

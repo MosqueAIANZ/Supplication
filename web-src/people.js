@@ -15,7 +15,8 @@ P.read = { ...P.sit, elbow: [-.04, .47, .24], hand: [.2, .53, .12], dir: [.6, .6
 P.up = { ...P.stand, elbow: [-.02, 1.13, .26], hand: [.05, .83, .25], dir: [.1, -1, -.03], palm: [0, 0, -1], look: [.15, 0, 0] };
 P.raise = { ...P.stand, elbow: [.02, 1.15, .31], hand: [.07, 1.5, .19], dir: [0, 1, -.06], palm: [1, 0, 0], look: [.2, 0, 0] };
 P.call = { ...P.stand, elbow: [.08, 1.35, .37], hand: [.03, 1.59, .13], dir: [-.25, .9, -.5], palm: [.6, 0, -1], look: [-.12, 0, 0] };
-const TURN = { salamR: -1, salamL: 1 };
+P.callR = P.callL = P.call;                             // turning right and left at "come to prayer" and "come to success"
+const TURN = { salamR: -1, salamL: 1, callR: -.55, callL: .55 };
 const KEYS = Object.keys(P.stand);
 
 const SKIN = ["#c4936f", "#c99a76", "#a97652", "#b88460", "#8f5f42", "#cfa27f", "#9d6a49", "#c08d69", "#ad7a56", "#7f5238", "#c79671", "#b58160", "#bd8963", "#c99c78"];
@@ -68,7 +69,7 @@ export function shapeRobe(pos, cur, seed, broad) {
     }
   }
   for (let i = 0; i < R2; i++) {
-    const t = i / (R2 - 1), low = t * t, k = mix(mix(.07, -.12, straight), 1.06, t);
+    const t = i / (R2 - 1), low = t * t, k = mix(mix(.07, -.12, straight), mix(1.06, .77, straight), t);
     const f = mix(knee[0], foot[0], k), y = mix(knee[1], mix(foot[1] - .045, foot[1], sitting), k), df = foot[0] - knee[0], dy = foot[1] - knee[1], l = Math.hypot(df, dy), nf = -dy / l, ny = df / l;
     const rx = mix(mix(.2, .185, sitting), mix(.215, .2, sitting), t), rz = mix(mix(.134, .1, sitting), mix(.168, .085, sitting), t);
     for (let j = 0; j < S2; j++) {
@@ -138,13 +139,18 @@ export function shapeThroat(to, cur, headMatrix) {
   }
 }
 
+// The kandoora ends above the ankles, so the lower leg shows between it and the foot
+export const shinShape = (around, rings) => new THREE.CylinderGeometry(.052, .037, .42, around, rings, true).translate(0, .21, 0);
+const sa = new THREE.Vector3(), sb = new THREE.Vector3(), sq = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+export function shinMatrix(foot, knee, side, out) { sa.set(foot[2] * side * .85, foot[1] - .01, -foot[0]); sb.set(knee[2] * side, knee[1], -knee[0]).sub(sa).normalize(); return out.compose(sa, sq.setFromUnitVectors(UP, sb), ONE); }
+
 function nameplate(first, second) {
   const c = document.createElement("canvas"); c.width = 320; c.height = 110;
   const g = c.getContext("2d"); g.textAlign = "center"; g.lineJoin = "round"; g.strokeStyle = "rgba(20,12,6,.75)"; g.fillStyle = "#fff6e2";
   g.font = "400 28px 'Reem Kufi'"; g.lineWidth = 6; g.strokeText(first, 160, 36); g.fillText(first, 160, 36);
   g.font = "600 46px 'Reem Kufi'"; g.lineWidth = 8; g.strokeText(second, 160, 86); g.fillText(second, 160, 86);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false })); s.scale.set(.8, .275, 1); s.renderOrder = 5;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false })); s.scale.set(.66, .227, 1); s.renderOrder = 5;
   return s;
 }
 
@@ -174,6 +180,7 @@ export function makePeople(scene, shapes, names, spots) {
   const shade = document.createElement("canvas"); shade.width = shade.height = 64; const sg = shade.getContext("2d"), grad = sg.createRadialGradient(32, 32, 4, 32, 32, 32); grad.addColorStop(0, "rgba(20,4,4,.75)"); grad.addColorStop(1, "rgba(20,4,4,0)"); sg.fillStyle = grad; sg.fillRect(0, 0, 64, 64);
   const contact = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, depthWrite: false });
 
+  const shin = shinShape(12, 3);
   const neck = neckCorners(geo.head.attributes.position.array);
   return names.map((name, i) => {
     const g = new THREE.Group(); scene.add(g); g.scale.setScalar(SIZE[i]);
@@ -200,6 +207,7 @@ export function makePeople(scene, shapes, names, spots) {
     }
     const hands = [-1, 1].map(side => { const o = mesh(geo.hand, skin, g, false); o.matrixAutoUpdate = false; return [side, o]; });
     const feet = [-1, 1].map(side => { const o = mesh(geo.foot, skin, g, false); o.scale.x = -side; return [side, o]; });
+    const shins = [-1, 1].map(side => [side, mesh(shin, skin, g, false)]);
     const tassel = mesh(new THREE.CylinderGeometry(.0035, .007, .2, 6), new THREE.MeshStandardMaterial({ color: "#d9d2c2", roughness: 1 }), g, false);
     const book = new THREE.Group(); g.add(book);
     for (const side of [-1, 1]) { const half = new THREE.Group(); mesh(new THREE.BoxGeometry(.135, .008, .19), cover, half); const page = mesh(new THREE.BoxGeometry(.125, .012, .178), leaf, half); page.position.y = .009; half.position.x = side * .064; half.rotation.z = side * .16; book.add(half); }
@@ -221,6 +229,7 @@ export function makePeople(scene, shapes, names, spots) {
         handBasis(cur, side, m4, breath, over); o.matrix.copy(m4); o.matrixWorldNeedsUpdate = true;
       }
       for (const [side, o] of feet) { o.position.set(cur.foot[2] * side * .85, cur.foot[1], -cur.foot[0]); o.rotation.set(-cur.feet[0], -side * .12 * (1 - cur.feet[0] / 3), 0); }
+      for (const [side, o] of shins) { o.matrixAutoUpdate = false; shinMatrix(cur.foot, cur.knee, side, o.matrix); o.matrixWorldNeedsUpdate = true; }
       const tf = cur.hip[0] - cur.neck[0], ty = cur.hip[1] - cur.neck[1], l = Math.hypot(tf, ty), nf = -ty / l, ny = tf / l;
       tassel.position.set(0, cur.neck[1] + ty / l * .13 + ny * .098, -(cur.neck[0] + tf / l * .13 + nf * .098)); tassel.rotation.x = Math.atan2(tf, -ty) * -1 + .06;
       book.visible = pose === "read"; book.position.set(0, cur.hand[1] + .045, -cur.hand[0] - .035); book.rotation.x = .75;

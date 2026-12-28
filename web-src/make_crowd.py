@@ -14,7 +14,7 @@ data = json.load(open(path))
 raw = lambda text, kind: np.frombuffer(base64.b64decode(text), kind)
 b64 = lambda a, kind: base64.b64encode(np.asarray(a, kind).tobytes()).decode()
 low = {}
-for name, count in (("head", 620), ("beard", 300), ("cap", 170), ("hand", 90), ("foot", 70)):
+for name, count in (("head", 620), ("beard", 420), ("cap", 170), ("hand", 90), ("foot", 70)):
     piece = data[name]
     v = raw(piece["p"], "<i2").reshape(-1, 3) / 1e4
     t = raw(piece["i"], "<u2").reshape(-1, 3).astype(np.int32)

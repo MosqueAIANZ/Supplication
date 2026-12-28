@@ -60,7 +60,7 @@ def head(v, t, n, eyes, pack, part):
     moustache = smooth(.040, .030, side) * smooth(-.0165, -.0205, y) * smooth(-.034, -.031, y) * smooth(.09, .098, front)
     mask = np.maximum(below * under * reach, moustache) * (1 - np.clip(lips * 2.2 - moustache, 0, 1)) * (1 - ear)
     if part == "skin":
-        dark = np.maximum(hair * .97, smooth(.05, .55, mask) * .93)
+        dark = np.maximum(hair * .97, smooth(.05, .55, mask) * .93 * (1 - .4 * moustache))
         tint(dark, (.16, .13, .12))
         keep = (y > -.150) & ((y > -.085) | (np.hypot(x, z - .018 - (-.085 - y) * .12) < .073))
         pack("head", v, t[keep[t].all(1)], c)
@@ -70,8 +70,28 @@ def head(v, t, n, eyes, pack, part):
     by, bf, grain = bv[:, 1], -bv[:, 2], rng.random(len(bv))
     chin = smooth(.045, .0, bs) * smooth(-.045, -.075, by) * smooth(.035, .08, bf)
     full = smooth(.12, .85, bm)
-    thick = np.where(bm > .12, .0006, -.0015) + full * (.0022 + grain * .0016) + full * chin * .0045
-    pack("beard", bv + bn * thick[:, None] + np.array([0, -1, 0]) * (full * chin * .005)[:, None], bt, np.repeat((.7 + .6 * grain)[:, None], 3, 1))
+    thick = np.where(bm > .12, .0006, -.0015) + full * (.0042 + grain * .0022) + full * chin * .0045
+    thick *= 1 - .75 * moustache * (y > -.036)                       # the moustache is kept short
+    skin_part = bv + bn * thick[:, None] + np.array([0, -1, 0]) * (full * chin * .005)[:, None]
+    # The full beard hanging from the jaw, about a fist below the chin: rings that narrow to a rounded end, in soft locks
+    rings, around = 26, 56
+    h = np.linspace(0, 1, rings)[:, None]
+    q = np.linspace(0, 2 * np.pi, around, endpoint=False)[None]
+    top, length = -.052, .118
+    narrow = np.sqrt(np.clip(1 - h ** 3.2, 0, 1)) * (1 - .30 * h)
+    ahead = np.interp(h, [0, .25, .6, 1], [.098, .1105, .108, .094])      # its front, and its back under the chin
+    behind = np.interp(h, [0, .3, .65, 1], [.020, .040, .062, .082])
+    middle, deep = (ahead + behind) / 2, (ahead - behind) / 2
+    locks = 1 + smooth(.1, .6, h) * (.045 * np.sin(q * 11 + 5 * h + 2 * np.sin(q * 3)) + .03 * np.sin(q * 23 - 7 * h)) + (rng.random((rings, around)) - .5) * .05
+    bx = np.sin(q) * .0555 * narrow * locks
+    bz = -(middle + np.cos(q) * deep * narrow * locks)
+    down = top - length * h * (1 - .10 * np.abs(np.sin(q)) ** 2) + .004 * np.sin(q * 11 + 1) * h ** 3
+    hang = np.stack([bx, down, bz], 2).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(rings - 1), np.arange(around), indexing="ij")
+    a, b = i * around + j, i * around + (j + 1) % around
+    faces = np.concatenate([np.stack([a, b, a + around], 2).reshape(-1, 3), np.stack([b, b + around, a + around], 2).reshape(-1, 3)]) + len(skin_part)
+    lock_shade = (.72 + .22 * np.sin(q * 11 + 5 * h + 2 * np.sin(q * 3)) + .3 * rng.random((rings, around))).reshape(-1)
+    pack("beard", np.vstack([skin_part, hang]), np.vstack([bt, faces]), np.repeat(np.concatenate([.7 + .6 * grain, lock_shade])[:, None], 3, 1))
     shade = np.repeat((.75 + .5 * noise)[:, None], 3, 1)
     # eyebrows and hair share the beard's colour
     brow = np.zeros(len(v))

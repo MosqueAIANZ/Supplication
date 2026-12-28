@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CalculationMethod, Coordinates, PrayerTimes, SunnahTimes } from "adhan";
 import { makePeople } from "./people.js";
-import { makeMosque, MINBAR } from "./mosque.js";
+import { makeMosque, MINBAR, PITCH } from "./mosque.js";
 import { gather, makeCrowd, whereabouts } from "./crowd.js";
 
 // The prayer record is read from the repository this page is published from, whatever its owner is called
@@ -143,9 +143,10 @@ function scene_at(t) {
     form = formFor(item.prayer, item.day); tl = timeline(item.prayer, form, item.day); elapsed = (t - item.at) / 1000;
   }
   const seg = tl.out.find(s => elapsed >= s.start && elapsed < s.start + s.dur); if (!seg) return null;
+  const fard = tl.out.findLast(x => x.type === "led" && x.start < seg.start), turned = fard && !tl.out.some(x => x.type === "solo" && x.start > fard.start && x.start < seg.start);
   const caller = preview ? preview.caller : callerFor(item), st = elapsed - seg.start;
   // The words of the adhan keep up with that muezzin's recording
-  return { seg, t: seg.type === "azan" ? Math.min(seg.dur - .1, st * seg.dur / adhanOf(caller, item.prayer)[1]) : st, st, item, form, caller };
+  return { seg, t: seg.type === "azan" ? Math.min(seg.dur - .1, st * seg.dur / adhanOf(caller, item.prayer)[1]) : st, st, item, form, caller, turned };
 }
 function stepAt(s, t) {
   if (t < 0) return ["stand", 0, ""];
@@ -277,7 +278,7 @@ let guests = {}, present = 0;
 function gathering(t) {
   if (!data) return null; let item, form, e;
   if (preview) { item = { prayer: preview.prayer, day: key(t) }; form = preview.form; e = (preview.offset + (t - preview.since) / 1000) % timeline(item.prayer, form, item.day).dur; }
-  else { const { last, next } = around(t); if (!last || !next) return null; item = next.at - t < 130e3 ? next : last; form = formFor(item.prayer, item.day); e = (t - item.at) / 1000; }
+  else { const { last, next } = around(t); if (!last || !next) return null; item = next.at - t < 40e3 ? next : last; form = formFor(item.prayer, item.day); e = (t - item.at) / 1000; }
   const id = item.day + form, tl = timeline(item.prayer, form, item.day);
   if (!guests[id]) guests = { [id]: gather(id, form, tl, steps("Sunnah", 2, ["109", "112"]), SPOTS) };
   return { id, tl, e, group: guests[id] };
@@ -286,7 +287,7 @@ function gathering(t) {
 // ---------- The picture ----------
 const SPOTS = [[0, -2.7]];
 // Who stands where, from left to right: Zaher, Azhar and Zoheb are in the middle of the first row, between Yusuf and Ibrahim
-[[2, 1, 12, 13, 3], [4, 5, 6, 7], [8, 9, 10, 11]].forEach((line, row) => line.forEach((man, i) => { SPOTS[man] = [(i - (line.length - 1) / 2) * .92, -.35 + row * 1.75]; }));
+[[2, 1, 12, 13, 3], [4, 5, 6, 7], [8, 9, 10, 11]].forEach((line, row) => line.forEach((man, i) => { SPOTS[man] = [(i - (line.length - 1) / 2) * PITCH, -.35 + row * 1.75]; }));
 const SKY = { night: ["#0b1630", "#23365e"], dawn: ["#3a4f86", "#e9a48a"], day: ["#4b93cf", "#cfe4ee"], dusk: ["#3b3f78", "#e58a62"] };
 function daylight(t) {
   const row = times[key(t)]; if (!row) return ["day", "day", 0, 1];
@@ -374,7 +375,9 @@ function stage() {
       let pose = r ? r.mode : "sit", place = [SPOTS[i][0], SPOTS[i][1], 0], facing = 0;
       if (s) {
         const { seg, t: st } = s;
-        if (seg.type === "azan" && i === s.caller) pose = "call";
+        if (seg.type === "azan" && i === s.caller) { const words = stepAt(seg.steps, st)[2].replace(/[\u064B-\u0652\u0670]/g, ""); pose = words.startsWith("حي على الصل") ? "callR" : words.startsWith("حي على الفل") ? "callL" : "call"; }
+        // After the salam the Imam turns to face the people (Bukhari 845), and back to the qibla for the dua
+        if (!i && seg.type === "rest" && s.turned) facing = Math.PI;
         if (seg.type === "iqamah") pose = "stand";
         if (seg.type === "dua") pose = "dua";
         if (seg.type === "led") pose = stepAt(seg.steps, st - (i ? .7 + (i % 4) * .08 : 0))[0];

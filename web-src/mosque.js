@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+export const PITCH = .72;                                 // from one man to the next: the rows stand shoulder to shoulder
 export const DOOR_Z = 3.3;
 export const FRONT = 20;                                  // the wall with the main entrance
 const W = 7.6, BACK = -5.2, H = 6.2, DOME = 3.5, DOME_Z = .2;
@@ -122,8 +123,8 @@ export function makeMosque(scene, verses, spots) {
   add(new THREE.PlaneGeometry(W * 2, FRONT - BACK).rotateX(-Math.PI / 2), std({ map: floorMap, roughness: .13, metalness: .05, envMapIntensity: 1.6 }), 0, 0, (FRONT + BACK) / 2);
   const velvet = (map, bump, o) => new THREE.MeshPhysicalMaterial({ ...same(map, { bumpScale: bump }), roughness: 1, sheen: 1, sheenRoughness: .42, sheenColor: new THREE.Color("#2c4fb8"), envMapIntensity: .5, ...o });
   // rows end 0.62 behind each line of men; the pattern repeats every 1.75
-  const near = 3.15 + .62, far = near - 1.75 * 5 + .3, CW = .92 * 11.5;
-  const rug = canvas(512, 974, carpet, [11.5, (near - far) / 1.75]); rug.offset.x = .25; const rug2 = rug.clone(); rug2.repeat.set(11.5, 8);
+  const near = 3.15 + .62, far = near - 1.75 * 5 + .3, CW = PITCH * 14.5;
+  const rug = canvas(512, 974, carpet, [14.5, (near - far) / 1.75]); rug.offset.x = .25; const rug2 = rug.clone(); rug2.repeat.set(14.5, 8);
   add(new THREE.PlaneGeometry(CW, near - far).rotateX(-Math.PI / 2), velvet(rug, 1.2), 0, .005, (near + far) / 2);
   add(new THREE.PlaneGeometry(CW, 14).rotateX(-Math.PI / 2), velvet(rug2, 1.2), 0, .005, near + 7);
   const edging = canvas(1024, 128, (g, w, h) => { g.fillStyle = "#0a1a45"; g.fillRect(0, 0, w, h); for (const y of [8, h - 16]) { g.fillStyle = "#c9a35a"; g.fillRect(0, y, w, 8); } vine(g, 0, h / 2, w, h / 2, 62, "#c9a35a", "#6d8fd8", "#f0dfb4"); pile(g, w, h, .08, 14); }, [6, 1]), edges = [];
@@ -134,7 +135,7 @@ export function makeMosque(scene, verses, spots) {
   const fringeMap = canvas(512, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { const l = h * (.72 + Math.random() * .26), lean = (Math.random() - .5) * 7; g.strokeStyle = ["#f1e2ba", "#dcc083", "#c9a35a"][x / 8 % 3]; g.lineWidth = 5; g.beginPath(); g.moveTo(x + 4, 0); g.quadraticCurveTo(x + 4, l / 2, x + 4 + lean, l); g.stroke(); } g.fillStyle = "#c9a35a"; g.fillRect(0, 0, w, 7); });
   const tops = [[], []], hems = [], fringe = [];
   spots.forEach(([x, z], i) => {
-    const w = i ? .82 : 1.12, l = i ? 1.56 : 1.96, cz = z - (i ? .2 : .26), turn = i ? Math.sin(i * 12.9) * .012 : 0;
+    const w = i ? .69 : 1.12, l = i ? 1.56 : 1.96, cz = z - (i ? .2 : .26), turn = i ? Math.sin(i * 12.9) * .012 : 0;
     tops[i ? 0 : 1].push(at(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), x, .0245, cz, turn)); hems.push(at(new THREE.BoxGeometry(w + .012, .018, l + .012), x, .015, cz, turn));
     for (const e of [-1, 1]) { const f = new THREE.PlaneGeometry(w, .075).rotateX(-Math.PI / 2); if (e < 0) f.rotateY(Math.PI); f.translate(0, .013, e * (l / 2 + .038)); fringe.push(at(f, x, 0, cz, turn)); }
   });
@@ -317,7 +318,7 @@ export function makeMosque(scene, verses, spots) {
   shade.push(at(up(W * 2, 1.1).rotateX(Math.PI / 2), 0, .012, BACK), at(up(W * 2, .9), 0, 0, BACK + .035), at(up(W * 2, 1.3).rotateX(Math.PI), 0, H - .42, BACK + .037));
   for (const side of [-1, 1]) { const f = up(deep, 1.1).rotateX(-Math.PI / 2); shade.push(at(f, side * W, .0125, midZ, side * Math.PI / 2 )); const v = up(deep, .9); shade.push(at(v, side * (W - .02), 0, midZ, -side * Math.PI / 2)); const c = up(deep, 1.3).rotateX(Math.PI); shade.push(at(c, side * (W - .022), H - .42, midZ, side * Math.PI / 2)); for (const z of columns) pools.push(at(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), side * 5.55, .0135, z)); }
   pools.push(at(new THREE.PlaneGeometry(1.7, 3.6).rotateX(-Math.PI / 2), MINBAR[0], .0138, MINBAR[1] + .75)); for (const x of [-4.75, 4.75]) pools.push(at(new THREE.PlaneGeometry(1.9, 1.2).rotateX(-Math.PI / 2), x, .0138, BACK + .3));
-  spots.forEach(([x, z]) => pools.push(at(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), x, .0255, z + .12)));
+  spots.forEach(([x, z]) => pools.push(at(new THREE.PlaneGeometry(.8, .95).rotateX(-Math.PI / 2), x, .0255, z + .12)));
   fade.side = THREE.DoubleSide; const s1 = merged(shade, fade), s2 = merged(pools, blob); s1.receiveShadow = s2.receiveShadow = false; s1.renderOrder = 1; s2.renderOrder = 2;
   const beam = new THREE.MeshBasicMaterial({ map: canvas(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, "rgba(255,240,205,.5)"); l.addColorStop(1, "rgba(255,240,205,0)"); g.fillStyle = l; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-in"; const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, "rgba(0,0,0,0)"); e.addColorStop(.3, "#000"); e.addColorStop(.7, "#000"); e.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = e; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
   const tint = new THREE.MeshBasicMaterial({ map: canvas(256, 512, (g, w, h) => { g.filter = "blur(9px) saturate(1.3)"; g.drawImage(windowMap.image, 0, 0, w, h); g.filter = "none"; g.globalCompositeOperation = "destination-in"; g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const r = g.createRadialGradient(0, 0, .15, 0, 0, .98); r.addColorStop(0, "rgba(0,0,0,.95)"); r.addColorStop(.6, "rgba(0,0,0,.45)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });

@@ -199,6 +199,8 @@ const verseFile = (person, [surah, n]) => `${EVERYAYAH}${RECITERS[person][0]}/${
 // The duas are one recorded voice, played a little deeper or higher so that every man sounds different
 const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15, 1.035, .985];
 
+// The sound starts by itself when the page opens. Phones allow that only after a touch, so there the first touch starts it.
+let unheard = true;
 function interrupt() { turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
 function listen(person) {
   interrupt();
@@ -223,7 +225,7 @@ function play(person, item) {
     player.src = item.src;
     player.preservesPitch = player.mozPreservesPitch = player.webkitPreservesPitch = !recorded; player.defaultPlaybackRate = player.playbackRate = recorded ? TONE[person] : 1;
     if (item.from > 3) player.onloadedmetadata = () => { if (mine === turn && item.from < player.duration) player.currentTime = item.from; }; else player.onloadedmetadata = null;
-    player.play().catch(error => { if (mine === turn && error.name === "NotAllowedError") listen(null); });
+    player.play().catch(error => { if (mine === turn && error.name === "NotAllowedError") { listen(null); unheard = true; } });
     return;
   }
   setTimeout(done, item.text ? say(item.text) * 1000 : 500);   // a line with no recording passes in silence
@@ -338,7 +340,7 @@ function stage() {
     if (!tap || Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 8) return;
     const box = canvas.getBoundingClientRect(); let best = 60, hit = -1;
     men.forEach((m, i) => { const v = m.at().project(camera), gap = Math.hypot((v.x + 1) / 2 * box.width - e.clientX + box.left, (1 - v.y) / 2 * box.height - e.clientY + box.top); if (gap < best) { best = gap; hit = i; } });
-    if (hit >= 0) { listen(hit); words(now()); }
+    if (hit >= 0) { unheard = false; listen(hit); words(now()); }
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.min(1.5, Math.max(.45, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
   let back = 0, free = 0, reflect = false, mirrored = 9, lastSky = "", sharp = 2, pace = 1 / 60, frames = 0;
@@ -423,8 +425,9 @@ function words(t) {
   if ($("state").textContent !== state) $("state").textContent = state;
   if ($("arabic").textContent !== arabic) { $("arabic").textContent = arabic; $("arabic").hidden = !arabic; }
   $("arabic").className = arabic.length > 90 ? "long" : "";
-  if (!hint) hint = s && s.seg.type === "solo" && listening !== null ? `Listening to ${who(listening)}` : "Tap anyone to hear him";
+  if (!hint) hint = s && s.seg.type === "solo" && listening !== null ? `Listening to ${who(listening)}` : unheard ? "Tap anywhere for sound" : "Tap anyone to hear him";
   if (present) hint += `. ${PEOPLE + present} in the mosque`;
+  if (unheard) hint = "Tap anywhere for sound";
   $("hint").textContent = hint + (listening !== null && clip?.voice ? `. Voice: ${clip.voice}` : "");
   const sound = listening === null ? `Listen to ${who(chosen)}` : "Stop sound"; if ($("sound").textContent !== sound) $("sound").textContent = sound; $("mode").hidden = !preview;
   const today = key(t), mark = today + (last ? last.prayer + last.day : "");
@@ -461,7 +464,7 @@ async function start() {
   const [d, voice, people, official, months] = await Promise.all([fetch("data.json").then(r => r.json()), fetch("voice.json").then(r => r.json()), fetch("people.json").then(r => r.json()), fetch("published.csv").then(r => r.text()), fetch("ramadan.csv").then(r => r.text()), document.fonts.load("600 20px 'Reem Kufi'"), document.fonts.load("400 20px 'Reem Kufi'"), document.fonts.load("20px Amiri", "الله")]);
   data = d; data.voice = voice; data.people = people; ownDua = d.familyDua.flatMap(([about, texts]) => [...texts.map(x => ["dua", say(x), x, about]), ["dua", 2, d.ameen, about]]);
   published = Object.fromEntries(csvRows(official).map(r => [r.date, r])); ramadans = csvRows(months).map(r => ({ start: Date.parse(r.start + "T00:00Z"), days: +r.days }));
-  $("sound").addEventListener("click", () => { listen(listening === null ? chosen : null); words(now()); });
+  $("sound").addEventListener("click", () => { unheard = false; listen(listening === null ? chosen : null); words(now()); });
   setInterval(pump, 150);
   $("views").addEventListener("click", e => e.target.dataset.view && show(e.target.dataset.view));
   fetch("quran.json").then(r => r.json()).then(q => { 
@@ -478,7 +481,10 @@ async function start() {
     const t = now(); words(t); for (let i = 0; i < 2; i++) draw(t, 60); window.ready = true; return;
   }
   window.mosque = { times, gathering, present: () => present, whereabouts: (p, g, tl, e) => whereabouts(p, g, tl, e, stepAt), info: () => window.gl?.info.render, audio: () => ({ listening, clip, queue: queue.length, cursor, busy, playing: !player.paused, time: player.currentTime }), reciting, begins: () => Object.fromEntries(Object.keys(data.forms).map(f => [f, Math.ceil(timeline(ORDER.find(p => f.endsWith(p)) || "dhuhr", f, f === "ramadan isha" ? "2027-02-12" : "2027-01-01").dur)])), dua: total(ownDua), quran: () => quran };
+  const begin = e => { if (!unheard || e.target.closest?.("#sound")) return; unheard = false; if (listening === null) listen(chosen); words(now()); };
+  for (const n of ["pointerup", "click", "keydown"]) document.addEventListener(n, begin);
   show("live"); await Promise.race([readLog(), new Promise(r => setTimeout(r, 2500))]); setInterval(readLog, 5 * 60e3);
+  if (unheard) new Audio(SILENCE).play().then(() => { if (unheard) { unheard = false; listen(chosen); } }, () => {});   // allowed without a touch on some browsers
   let before = performance.now(), spoke = 0;
   const loop = ts => { const dt = Math.min(.1, (ts - before) / 1000); before = ts; const t = now(); if (draw) draw(t, Math.max(dt, 0)); if (ts - spoke > 200) { spoke = ts; words(t); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

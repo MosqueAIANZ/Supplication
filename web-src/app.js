@@ -285,8 +285,8 @@ function gathering(t) {
 
 // ---------- The picture ----------
 const SPOTS = [[0, -2.7]];
-// Who stands where, from left to right: Yusuf, Zaher, Azhar, Zoheb and Ibrahim are in the first row
-[[2, 1, 12, 13, 3], [4, 5, 6, 7], [8, 9, 10, 11]].forEach((line, row) => line.forEach((man, i) => { SPOTS[man] = [(i - (line.length - 1) / 2) * .92, -.35 + row * 1.75]; }));
+// Who stands where, from left to right: Zaher, Azhar and Zoheb are the first row, the other ten stand behind them
+[[1, 12, 13], [2, 3, 4, 5, 6], [7, 8, 9, 10, 11]].forEach((line, row) => line.forEach((man, i) => { SPOTS[man] = [(i - (line.length - 1) / 2) * .92, -.35 + row * 1.75]; }));
 const SKY = { night: ["#0b1630", "#23365e"], dawn: ["#3a4f86", "#e9a48a"], day: ["#4b93cf", "#cfe4ee"], dusk: ["#3b3f78", "#e58a62"] };
 function daylight(t) {
   const row = times[key(t)]; if (!row) return ["day", "day", 0, 1];

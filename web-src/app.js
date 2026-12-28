@@ -350,6 +350,7 @@ function stage() {
     const wanted = rows ? (rows + 4.6) / (Math.cos(angle) * Math.cos(lift) || 1) : 0; back = query.has("still") ? wanted : back + (wanted - back) * (1 - Math.exp(-dt * .8));      // stand far enough back to see the last row
     const dist = Math.min(18, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * zoom;
     camera.position.set(Math.sin(angle) * Math.cos(lift) * dist, 1.35 + Math.sin(lift) * dist, .3 + Math.cos(angle) * Math.cos(lift) * dist); camera.position.x = Math.min(4.7, Math.max(-4.7, camera.position.x)); camera.lookAt(0, 2.3 - lift * 2.2, -.6);
+    if (query.get("cam")) { const c = query.get("cam").split(",").map(Number); camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.fov = c[6]; camera.clearViewOffset(); camera.aspect = w / h; }   // for checking details
     camera.updateProjectionMatrix();
     const [s1, s2, f, light] = daylight(t), skyKey = s1 + s2 + f.toFixed(2);
     if (skyKey !== lastSky) {

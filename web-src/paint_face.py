@@ -7,6 +7,25 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def finer(v, t, keep, *extra):
+    """Splits the chosen triangles into four, so that small shapes get smooth edges."""
+    t = t[keep]
+    mids, new = {}, []
+    values = [v, *extra]
+    rows = [list(a) for a in values]
+    def mid(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in mids:
+            mids[key] = len(rows[0])
+            for r in rows:
+                r.append((r[a] + r[b]) / 2)
+        return mids[key]
+    for a, b, c in t:
+        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+        new += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+    return [np.array(r) for r in rows[:1]] + [np.array(new)] + [np.array(r) for r in rows[1:]]
+
+
 def head(v, t, n, eyes, pack, part):
     x, y, z = v.T
     side, front = np.abs(x), -z
@@ -46,22 +65,40 @@ def head(v, t, n, eyes, pack, part):
         keep = (y > -.150) & ((y > -.085) | (np.hypot(x, z - .018 - (-.085 - y) * .12) < .073))
         pack("head", v, t[keep[t].all(1)], c)
         return
-    chin = smooth(.05, .0, side) * smooth(-.045, -.075, y) * smooth(.03, .07, front)
-    away = n * (mask * (.0035 + noise * .0022) + mask * chin * .009)[:, None] + np.array([0, -1, 0]) * (mask * chin * .014)[:, None]
+    # The beard lies on the skin at its edges and grows thicker towards the middle and the chin
+    bv, bt, bn, bm, bs = v, t[(mask[t] > .06).any(1)], n, mask, side
+    by, bf, grain = bv[:, 1], -bv[:, 2], rng.random(len(bv))
+    chin = smooth(.045, .0, bs) * smooth(-.045, -.075, by) * smooth(.035, .08, bf)
+    full = smooth(.12, .85, bm)
+    thick = np.where(bm > .12, .0006, -.0015) + full * (.0022 + grain * .0016) + full * chin * .0045
+    pack("beard", bv + bn * thick[:, None] + np.array([0, -1, 0]) * (full * chin * .005)[:, None], bt, np.repeat((.7 + .6 * grain)[:, None], 3, 1))
     shade = np.repeat((.75 + .5 * noise)[:, None], 3, 1)
-    small = np.flatnonzero((mask[t] > .45).all(1))
-    pack("beard", v + away, t[small], shade)
     # eyebrows and hair share the beard's colour
     brow = np.zeros(len(v))
     for ex, ey, _ in eyes:
         u = (side - .014) / .040
         line = ey + .0215 + .006 * np.sin(np.clip(u, 0, 1) * 2.2) - .004 * u
         brow = np.maximum(brow, smooth(.0062, .0030, np.abs(y - line)) * smooth(-.08, .06, u) * smooth(1.12, .9, u) * smooth(.05, .07, front))
-    pack("brows", v + n * (.0008 + .0014 * noise * brow)[:, None], t[(brow[t] > .35).all(1)], shade)
+    near = np.zeros(len(v), bool)
+    for ex, ey, _ in eyes:
+        near |= (np.abs(y - ey - .022) < .014) & (np.abs(side - .035) < .035) & (front > .04)
+    ev, et, en = finer(v, t, near[t].all(1), n)
+    ev, et, en = finer(ev, et, slice(None), en)
+    ex, ey = abs(eyes[0][0]), eyes[0][1]
+    u = np.clip((np.abs(ev[:, 0]) - .013) / .042, 0, 1)
+    line = ey + .0205 + .0065 * np.sin(u * 2.3) - .004 * u
+    half = .0042 * (1 - .75 * u ** 2.2) * smooth(-.02, .12, (np.abs(ev[:, 0]) - .011) / .042)      # wide near the nose, thin at the temple
+    away = np.abs(ev[:, 1] - line) / np.maximum(half, 1e-4)
+    rise = np.where(away < 1, .0005 + .0009 * (1 - away), -.0012)
+    pack("brows", ev + en * rise[:, None], et[(away[et] < 1.6).any(1) & (u[et] < .999).all(1)], np.repeat((.8 + .5 * rng.random(len(ev)))[:, None], 3, 1))
 
     # cap: the skull above a slightly tilted line, pushed out and flattened on top
     line = .062 + .10 * front
     crown = np.clip((y - line) / .06, 0, 1)
     cap = v + n * (.0065 + .001 * crown)[:, None]
     cap[:, 1] = np.where(cap[:, 1] > line, line + (cap[:, 1] - line) * .96 + .012 * crown, cap[:, 1])
-    pack("cap", cap, t[((y - line)[t] > -.004).all(1)])
+    # its lower edge is brought exactly onto the line, with a small turned rim
+    low = cap[:, 1] < line
+    cap[low, 1] = line[low]
+    cap[low] += n[low] * .001
+    pack("cap", cap, t[((y - line)[t] > -.012).all(1) & ((y - line)[t] > 0).any(1)])

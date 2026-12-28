@@ -1,7 +1,7 @@
 // The other worshippers. For every prayer a different number walk in, join the rows, pray and leave again.
 // They are one light mesh drawn many times: each pose is a row of a texture, and the graphics chip blends two rows.
 import * as THREE from "three";
-import { P, shapeRobe, handBasis, neckCorners, bendNeck, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
+import { P, shapeRobe, handBasis, neckCorners, bendNeck, shapeThroat, throatIndex, THROAT_RINGS, THROAT_SIDES, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
 import { DOOR_Z } from "./mosque.js";
 
 const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, PITCH = .92, ROW = 1.75, FIRST = -.35, ROWS = 6;
@@ -97,6 +97,7 @@ export function makeCrowd(scene, shapes, spots) {
     g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(bytes(s.p, Int16Array), v => v / 1e4), 3)); g.setIndex(new THREE.BufferAttribute(bytes(s.i, Uint16Array), 1)); g.computeVertexNormals();
     return [k, { g, c: s.c && Float32Array.from(bytes(s.c, Uint8Array), v => v / 255) }];
   }));
+  const throat = new THREE.BufferGeometry(); throat.setIndex(throatIndex()); throat.setAttribute("position", new THREE.BufferAttribute(new Float32Array(THROAT_RINGS * THROAT_SIDES * 3), 3)); low.throat = { g: throat };
   low.eye = { g: new THREE.SphereGeometry(.0135, 6, 4) };
   const pick = [], index = [], part = [], colour = []; let base = 0, from = 0;
   for (const [rows, segs, keep] of [[R1, S1, [0, 1, 2, 3, 4, 6, 8, 11, 14, 18, 22, 26, 29, 31, 32, 33, 34, 35]], [R2, S2, [0, 3, 6, 9, 11, 13]], [R3, S3, [0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17]], [R3, S3, [0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17]]]) {
@@ -105,7 +106,7 @@ export function makeCrowd(scene, shapes, spots) {
     base += keep.length * n; from += rows * segs;
   }
   for (let i = 0; i < base; i++) { part.push(0); colour.push(1, 1, 1); }
-  const bits = [["head", 1], ["beard", 2], ["cap", 3], ["eye", 4, 0], ["eye", 4, 1], ["hand", 1, -1], ["hand", 1, 1], ["foot", 1, -1], ["foot", 1, 1]].map(([name, kind, side]) => {
+  const bits = [["head", 1], ["throat", 1], ["beard", 2], ["cap", 3], ["eye", 4, 0], ["eye", 4, 1], ["hand", 1, -1], ["hand", 1, 1], ["foot", 1, -1], ["foot", 1, 1]].map(([name, kind, side]) => {
     const { g, c } = low[name], n = g.attributes.position.count, flip = (name === "hand" && handBasis(P.stand, side, new THREE.Matrix4()).determinant() < 0) || (name === "foot" && side > 0), ix = g.index.array;
     for (let i = 0; i < ix.length; i += 3) index.push(base + ix[i], base + ix[i + (flip ? 2 : 1)], base + ix[i + (flip ? 1 : 2)]);
     for (let i = 0; i < n; i++) { part.push(kind); colour.push(...(c ? c.slice(i * 3, i * 3 + 3) : [1, 1, 1])); }
@@ -126,6 +127,7 @@ export function makeCrowd(scene, shapes, spots) {
       const hand = arms ? arms[side > 0 ? 1 : 0] : cur;
       if (name === "hand") handBasis(hand, side, m); else if (name === "foot") { const f = feet ? feet[side > 0 ? 1 : 0] : [cur.foot[0], cur.foot[1], cur.feet[0]]; m.compose(v.set(cur.foot[2] * side * .85, f[1], -f[0]), q.setFromEuler(new THREE.Euler(-f[2], -side * .12 * (1 - f[2] / 3), 0)), new THREE.Vector3(-side, 1, 1)); }
       else { m.compose(v.set(0, cur.head[1], -cur.head[0]), q.setFromEuler(new THREE.Euler(-cur.look[0], turn, 0, "YXZ")), one); if (name === "eye") m.multiply(new THREE.Matrix4().makeTranslation(...shapes.eyes[side])); }
+      if (name === "throat") { shapeThroat(g.attributes.position.array, cur, m); g.computeVertexNormals(); m.identity(); }
       if (name === "head") { bendNeck(upright, g.attributes.position.array, neck, cur, m); g.computeVertexNormals(); }
       const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) put(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m), new THREE.Vector3().fromBufferAttribute(n, i).transformDirection(m));
     }

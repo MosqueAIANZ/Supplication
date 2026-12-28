@@ -24,7 +24,7 @@ const SIZE = [1.02, 1, .97, 1.03, .985, 1.015, .96, 1.0, 1.035, .975, 1.01, .99,
 
 const mix = (a, b, t) => a + (b - a) * t;
 // Half widths of the robe, [place down the body, sideways, front to back]; 0 to 1 is neck to hip, 1 to 2 the thighs
-const BODY = [[-.09, .061, .064], [-.02, .064, .067], [.03, .086, .076], [.085, .14, .09], [.15, .182, .102], [.3, .2, .118], [.5, .188, .122], [.75, .176, .122], [.95, .186, .134], [1.1, .196, .14], [1.5, .2, .138], [2, .2, .134]];
+const BODY = [[-.09, .055, .058], [-.02, .0585, .0625], [.03, .084, .074], [.085, .14, .09], [.15, .182, .102], [.3, .2, .118], [.5, .188, .122], [.75, .176, .122], [.95, .186, .134], [1.1, .196, .14], [1.5, .2, .138], [2, .2, .134]];
 function wide(u) { let i = 1; while (i < BODY.length - 1 && u > BODY[i][0]) i++; const a = BODY[i - 1], b = BODY[i], t = Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))), s = t * t * (3 - 2 * t); return [mix(a[1], b[1], s), mix(a[2], b[2], s)]; }
 
 export const R1 = 36, S1 = 30, R2 = 14, S2 = 30, R3 = 18, S3 = 14;
@@ -57,7 +57,7 @@ export function shapeRobe(pos, cur, seed, broad) {
   for (let i = 0; i < R1; i++) {
     // many rings at the shoulders, and the last few close the cloth over the knees
     const last = R1 - 7, end = mix(1.97, 1.96, straight), g = Math.min(1, i / last), closing = Math.max(0, i - last - 1) / 5;
-    const t = g < .36 ? -.09 + g / .36 * .29 : .2 + (g - .36) / .64 * (end - .2), shut = Math.sqrt(Math.max(0, 1 - closing * closing));
+    const t = g < .36 ? -.05 + g / .36 * .25 : .2 + (g - .36) / .64 * (end - .2), shut = Math.sqrt(Math.max(0, 1 - closing * closing));
     const [f, y, df, dy] = bend(neck, hip, knee, t + closing * .26 * sitting, .16), l = Math.hypot(df, dy) || 1, nf = -dy / l, ny = df / l;
     const [wx, wz] = wide(t), rx = wx * shut, rz = wz * shut, loose = Math.min(1, Math.max(0, (t - .25) * 1.2));
     for (let j = 0; j < S1; j++) {
@@ -110,16 +110,31 @@ export function handBasis(cur, side, out, lift = 0, over = 0) {
 // the head bows or turns. from and to are corners in the head's own space, seen its place among the shoulders.
 export function neckCorners(from) {
   const list = [], ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  for (let i = 0; i < from.length; i += 3) { const w = ease((-.05 - from[i + 1]) / .085) * ease((from[i + 2] + .068) / .02); if (w > 0) list.push([i, w]); }
+  for (let i = 0; i < from.length; i += 3) { const w = ease((-.028 - from[i + 1]) / .095) * ease((from[i + 2] + .072) / .02); if (w > 0) list.push([i, w]); }
   return list;
 }
 const un = new THREE.Matrix4(), nv = new THREE.Vector3();
 export function bendNeck(from, to, list, cur, headMatrix) {
   const uf = cur.neck[0] - cur.hip[0], uy = cur.neck[1] - cur.hip[1], l = Math.hypot(uf, uy), f = uf / l, y = uy / l; un.copy(headMatrix).invert();
   for (const [i, w] of list) {
-    let x = from[i], z = from[i + 2] - .022; const over = Math.max(1, Math.hypot(x / .05, z / .053)); x /= over; z /= over; const h = from[i + 1] + .138;
+    let x = from[i], z = from[i + 2] - .018; const over = Math.max(1, Math.hypot(x / .0475, z / .0495)); x /= over; z = z / over + .004; const h = from[i + 1] * 1.12 + .128;
     nv.set(x, cur.neck[1] + y * h + f * z, -(cur.neck[0] + f * h) + y * z).applyMatrix4(un);
     to[i] = mix(from[i], nv.x, w); to[i + 1] = mix(from[i + 1], nv.y, w); to[i + 2] = mix(from[i + 2], nv.z, w);
+  }
+}
+
+// A smooth throat inside the neck, from below the collar up under the jaw, so there is never a gap between them
+export const THROAT_RINGS = 9, THROAT_SIDES = 20;
+export const throatIndex = () => { const ix = []; for (let r = 0; r < THROAT_RINGS - 1; r++) for (let s = 0; s < THROAT_SIDES; s++) { const a = r * THROAT_SIDES + s, b = r * THROAT_SIDES + (s + 1) % THROAT_SIDES; ix.push(a, b, a + THROAT_SIDES, b, b + THROAT_SIDES, a + THROAT_SIDES); } return ix; };
+const tu = new THREE.Vector3(), tz = new THREE.Vector3(), hu = new THREE.Vector3(), hz = new THREE.Vector3(), hp = new THREE.Vector3();
+export function shapeThroat(to, cur, headMatrix) {
+  const uf = cur.neck[0] - cur.hip[0], uy = cur.neck[1] - cur.hip[1], l = Math.hypot(uf, uy), f = uf / l, y = uy / l;
+  tu.set(0, y, -f); tz.set(0, f, y); hu.set(0, 1, 0).transformDirection(headMatrix); hz.set(0, 0, 1).transformDirection(headMatrix); hp.set(0, -.035, .002).applyMatrix4(headMatrix);
+  const ay = cur.neck[1] - y * .045 + tz.y * .003, az = -cur.neck[0] + f * .045 + tz.z * .003, d = Math.hypot(hp.y - ay, hp.z - az) * .4; let o = 0;
+  for (let r = 0; r < THROAT_RINGS; r++) {
+    const t = r / (THROAT_RINGS - 1), u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t, py = a * ay + b * (ay + tu.y * d) + c * (hp.y - hu.y * d) + e * hp.y, pz = a * az + b * (az + tu.z * d) + c * (hp.z - hu.z * d) + e * hp.z;
+    const dy = tz.y * u + hz.y * t, dz = tz.z * u + hz.z * t, rx = .0478 - .003 * Math.sin(t * Math.PI), rz = .05 - .004 * Math.sin(t * Math.PI);
+    for (let s = 0; s < THROAT_SIDES; s++) { const q = s / THROAT_SIDES * Math.PI * 2; to[o++] = Math.cos(q) * rx; to[o++] = py + dy * Math.sin(q) * rz; to[o++] = pz + dz * Math.sin(q) * rz; }
   }
 }
 
@@ -169,6 +184,7 @@ export function makePeople(scene, shapes, names, spots) {
     const robe = mesh(robeGeo, cloth); robe.frustumCulled = false;
     const head = new THREE.Group(); g.add(head); head.scale.set(.97 + (i * 5 % 7) * .011, 1, .98 + (i * 3 % 5) * .01);
     const headGeo = new THREE.BufferGeometry(); headGeo.setIndex(geo.head.index); headGeo.setAttribute("color", geo.head.attributes.color); headGeo.setAttribute("position", geo.head.attributes.position.clone()); headGeo.setAttribute("normal", geo.head.attributes.normal.clone());
+    const throatGeo = new THREE.BufferGeometry(); throatGeo.setIndex(throatIndex()); throatGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(THROAT_RINGS * THROAT_SIDES * 3), 3)); mesh(throatGeo, skin).frustumCulled = false;
     mesh(headGeo, face, head); let bent = 9; const beard = mesh(geo.beard, hair, head, false); beard.scale.set(1, 1 + (i % 4) * .02 - .02, 1 + (i % 3) * .012 - .008); mesh(geo.brows, hair, head, false);
     for (const at of shapes.eyes) { const e = mesh(eyeball, eye, head, false); e.position.set(...at); }
     const cap = mesh(geo.cap, i ? knit : cloth, head);
@@ -199,7 +215,7 @@ export function makePeople(scene, shapes, names, spots) {
       const breath = Math.sin(t / 1000 * 1.3 + i * 1.7) * .0025;
       if (moved > .0004 || still < 3) { still = moved > .0004 ? 0 : still + 1; shapeRobe(robePos.array, cur, i * 1.37, WIDE[i]); robePos.needsUpdate = true; robeGeo.computeVertexNormals(); }
       head.position.set(0, cur.head[1] + breath, -cur.head[0]); head.rotation.set(-cur.look[0] + breath * 4, turn, 0, "YXZ");
-      if (still < 3 || Math.abs(turn - bent) > .004) { bent = turn; head.updateMatrix(); bendNeck(geo.head.attributes.position.array, headGeo.attributes.position.array, neck, cur, head.matrix); headGeo.attributes.position.needsUpdate = true; if (still) headGeo.computeVertexNormals(); }
+      if (still < 3 || Math.abs(turn - bent) > .004) { bent = turn; head.updateMatrix(); bendNeck(geo.head.attributes.position.array, headGeo.attributes.position.array, neck, cur, head.matrix); headGeo.attributes.position.needsUpdate = true; shapeThroat(throatGeo.attributes.position.array, cur, head.matrix); throatGeo.attributes.position.needsUpdate = true; throatGeo.computeVertexNormals(); if (still) headGeo.computeVertexNormals(); }
       for (const [side, o] of hands) {
         const over = pose === "stand" || pose.startsWith?.("stand") ? (side > 0 ? .028 : 0) : 0;
         handBasis(cur, side, m4, breath, over); o.matrix.copy(m4); o.matrixWorldNeedsUpdate = true;

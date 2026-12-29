@@ -2,6 +2,7 @@
 // a wall clock and a live prayer time display. Everything is drawn here; no pictures are loaded.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { makeOutside } from "./outside.js";
 
 export const PITCH = .72;                                 // from one man to the next: the rows stand shoulder to shoulder
 export const DOOR_Z = 3.3;
@@ -186,7 +187,16 @@ export function makeMosque(scene, verses, spots) {
     g.strokeStyle = "#1c120a"; g.lineJoin = "round"; for (let y = 0; y <= h; y += cell) for (let x = 0; x <= w; x += cell) { const X = x + 64, Y = y + 64; g.lineWidth = 7; star(g, X, Y, 46, 27, 8, Math.PI / 8); g.stroke(); g.lineWidth = 4; star(g, X, Y, 25, 14); g.stroke(); star(g, x, y, 34, 15, 4, 0); g.stroke(); g.lineWidth = 6; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39; g.beginPath(); g.moveTo(X + Math.cos(a) * 27, Y + Math.sin(a) * 27); g.lineTo(X + Math.cos(a) * 90, Y + Math.sin(a) * 90); g.stroke(); } }
     g.lineWidth = 16; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); for (const y of [.3, .6]) { g.moveTo(0, h * y); g.lineTo(w, h * y); } g.stroke();
   });
-  const glass = new THREE.MeshBasicMaterial({ map: windowMap, toneMapped: true });
+  // The panes are clear, so the garden and the sky are seen through them, inside a border of coloured glass and slim gold bars
+  const clearMap = canvas(768, 1024, (g, w, h) => {
+    const X = x => (x / 1.5 + .5) * w, Y = y => h - y / (2 + 1.5 * .76) * h, arch = () => { g.beginPath(); archShape(1.5, 2).getPoints(24).forEach((p, i) => g[i ? "lineTo" : "moveTo"](X(p.x), Y(p.y))); g.closePath(); };
+    g.clearRect(0, 0, w, h); g.fillStyle = "rgba(200,225,255,.05)"; g.fillRect(0, 0, w, h);
+    g.save(); arch(); g.clip(); const tileFill = g.createPattern(windowMap.image, "repeat"); tileFill.setTransform(new DOMMatrix().scale(.62)); g.lineWidth = 150; g.strokeStyle = tileFill; g.globalAlpha = .95; arch(); g.stroke(); g.globalAlpha = 1;
+    g.lineWidth = 170; g.globalCompositeOperation = "destination-over"; g.strokeStyle = GOLD; arch(); g.stroke(); g.globalCompositeOperation = "source-over";
+    g.strokeStyle = "#a97c2e"; g.lineWidth = 9; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); for (const y of [.36, .68]) { g.moveTo(0, h * y); g.lineTo(w, h * y); } g.stroke(); g.fillStyle = "#c79a45"; for (const y of [.36, .68]) { star(g, w / 2, h * y, 26, 15); g.fill(); }
+    g.strokeStyle = "#5a3d14"; g.lineWidth = 14; arch(); g.stroke(); g.restore();
+  });
+  const glass = new THREE.MeshBasicMaterial({ map: clearMap, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const pane = (w, h) => { const g = new THREE.ShapeGeometry(archShape(w, h), 20), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / (h + w * .76)); return g; };
   merged([-6.1, 6.1].map(x => at(pane(1.1, 1.9), x, 1, BACK - .12)), glass);
   const sideShape = new THREE.Shape(), long = FRONT - BACK; sideShape.moveTo(0, 0); sideShape.lineTo(0, H); sideShape.lineTo(long, H); sideShape.lineTo(long, 0); const bays = [1.9, 5.2, 8.5, 11.8, 15.1, 18.4, 21.7];
@@ -209,15 +219,13 @@ export function makeMosque(scene, verses, spots) {
   const frieze = canvas(1024, 128, (g, w, h) => { g.fillStyle = "#102553"; g.fillRect(0, 0, w, h); for (let x = 64; x < w; x += 128) { star(g, x, h / 2, 50, 30); g.fillStyle = "#1f4085"; g.fill(); g.strokeStyle = "#d9b266"; g.lineWidth = 4; g.stroke(); star(g, x, h / 2, 24, 12); g.fillStyle = "#f3d58c"; g.fill(); star(g, x + 64, h / 2, 20, 9, 4); g.fill(); } }, [14, 1]);
   merged([-1, 1].map(side => at(new THREE.PlaneGeometry(long, .64), side * (W - .015), 4.62, (FRONT + BACK) / 2, -side * Math.PI / 2)), std({ map: frieze, roughness: .4 }));
 
-  // The two doorways: a carved surround, open wooden doors, and the lit courtyard behind them
-  const yard = canvas(256, 512, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, "#1b3a86"); l.addColorStop(.5, "#5f8fe0"); l.addColorStop(.72, "#f3d9a4"); l.addColorStop(.73, "#8fa5cc"); l.addColorStop(1, "#c9d5ec"); g.fillStyle = l; g.fillRect(0, 0, w, h); g.fillStyle = "#e9f0fd"; for (const x of [20, 104, 188]) { g.beginPath(); g.moveTo(x, h * .74); g.lineTo(x, h * .5); g.quadraticCurveTo(x, h * .42, x + 24, h * .38); g.quadraticCurveTo(x + 48, h * .42, x + 48, h * .5); g.lineTo(x + 48, h * .74); g.fill(); } g.fillStyle = "#23448f"; for (const x of [28, 112, 196]) { g.beginPath(); g.moveTo(x, h * .74); g.lineTo(x, h * .51); g.quadraticCurveTo(x, h * .44, x + 16, h * .41); g.quadraticCurveTo(x + 32, h * .44, x + 32, h * .51); g.lineTo(x + 32, h * .74); g.fill(); } });
-  const yardMat = new THREE.MeshBasicMaterial({ map: yard }), leaves = [], arches = [], paths = [], views = [];
+  // The two doorways: a carved surround, open wooden doors, and the garden behind them
+  const leaves = [], arches = [];
   for (const side of [-1, 1]) {
     const q = archShape(2.24, 2.08); q.holes.push(outline(1.8, 2.05, 0, .001)); const g = new THREE.ExtrudeGeometry(q, { depth: .1, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 1, curveSegments: 16 }); g.rotateY(-side * Math.PI / 2); g.translate(side * (W - .01), 0, BACK + DOOR); arches.push(g);
     for (const e of [-1, 1]) { const d = new THREE.BoxGeometry(.86, 2.1, .06); d.translate(.43, 1.05, 0); d.rotateY(side > 0 ? e * .22 : Math.PI - e * .22); leaves.push(at(d, side * (W + .05), 0, BACK + DOOR + e * .93)); }
-    paths.push(at(new THREE.PlaneGeometry(3, 5).rotateX(-Math.PI / 2), side * (W + 1.5), -.002, BACK + DOOR)); views.push(at(new THREE.PlaneGeometry(6, 4.4), side * (W + 2.9), 2.2, BACK + DOOR, -side * Math.PI / 2));
   }
-  merged(arches, gold, true); merged(paths, std({ color: "#aebfe0", roughness: .8 })); merged(views, yardMat);
+  merged(arches, gold, true);
 
   const lattice = canvas(256, 256, (g, w, h) => { g.fillStyle = "#4b2a18"; g.fillRect(0, 0, w, h); for (let y = 0; y <= h; y += 64) for (let x = 0; x <= w; x += 64) { star(g, x + 32, y + 32, 29, 17); g.strokeStyle = "#b98a48"; g.lineWidth = 3; g.stroke(); star(g, x + 32, y + 32, 13, 7); g.fillStyle = "#8a5a2c"; g.fill(); } }, [2.2, 2.2]);
   // The main entrance facing the qibla: three open arches, a welcome from the Quran (15:46), and shelves for shoes
@@ -235,7 +243,6 @@ export function makeMosque(scene, verses, spots) {
   merged([flat(14.8, .6, 0, 5.42), flat(1.6, 2.9, 6.5, 2.65), flat(1.6, 2.9, -6.5, 2.65)], stuccoMat(.8, .8)); merged(carved3, stuccoMat(1.6, 1.6), true); merged(jambs, gold, true); merged(trims, gold); merged(tilesLow, dadoMat); merged(doors, std({ map: lattice, roughness: .5 }), true);
   add(back(new THREE.PlaneGeometry(11.6, .6)), std({ map: script(verses.door, 2048, 106, 84, "#0a1f57", "#f3d58c"), roughness: .5 }), 0, 4.62, -.03);
   const crest = []; for (let k = 0; k < 3; k++) { crest.push(back(tier(W * 2, k))); }; merged(crest, std({ color: "#dbe6fb", roughness: .7 }));
-  merged([at(new THREE.PlaneGeometry(W * 2 + 4, 4).rotateX(-Math.PI / 2), 0, -.004, FRONT + 2)], std({ color: "#aebfe0", roughness: .8 })); merged([-6.4, 0, 6.4].map(x => at(back(new THREE.PlaneGeometry(6.4, 5.2), 0), x, 2.6, FRONT + 3.8)), yardMat);
   const racks = [], shoes = [[], [], []]; for (const s of [-1, 1]) { const x = s * 6.55, z = FRONT - .28; for (const y of [.06, .42, .78]) racks.push(at(new THREE.BoxGeometry(1.7, .04, .36), x, y + 1e-3, z)); for (const q of [-.85, .85]) racks.push(at(new THREE.BoxGeometry(.04, .86, .36), x + q, .43, z)); for (const [r, y] of [.08, .44, .8].entries()) for (let i = 0; i < 6; i++) if ((i * 7 + r * 3 + (s > 0)) % 5) for (const f of [-.055, .055]) { const g = new THREE.SphereGeometry(.5, 8, 6).scale(.09, .09, .25); shoes[(i + r) % 3].push(at(g, x - .68 + i * .27 + f, y + .035, z)); } }
   merged(racks, wood, true); ["#2a1c14", "#5b3a22", "#15171c"].forEach((c, k) => merged(shoes[k], std({ color: c, roughness: .6 })));
 
@@ -321,7 +328,7 @@ export function makeMosque(scene, verses, spots) {
   spots.forEach(([x, z]) => pools.push(at(new THREE.PlaneGeometry(.8, .95).rotateX(-Math.PI / 2), x, .0255, z + .12)));
   fade.side = THREE.DoubleSide; const s1 = merged(shade, fade), s2 = merged(pools, blob); s1.receiveShadow = s2.receiveShadow = false; s1.renderOrder = 1; s2.renderOrder = 2;
   const beam = new THREE.MeshBasicMaterial({ map: canvas(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, "rgba(255,240,205,.5)"); l.addColorStop(1, "rgba(255,240,205,0)"); g.fillStyle = l; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-in"; const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, "rgba(0,0,0,0)"); e.addColorStop(.3, "#000"); e.addColorStop(.7, "#000"); e.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = e; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
-  const tint = new THREE.MeshBasicMaterial({ map: canvas(256, 512, (g, w, h) => { g.filter = "blur(9px) saturate(1.3)"; g.drawImage(windowMap.image, 0, 0, w, h); g.filter = "none"; g.globalCompositeOperation = "destination-in"; g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const r = g.createRadialGradient(0, 0, .15, 0, 0, .98); r.addColorStop(0, "rgba(0,0,0,.95)"); r.addColorStop(.6, "rgba(0,0,0,.45)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const tint = new THREE.MeshBasicMaterial({ map: canvas(256, 512, (g, w, h) => { g.fillStyle = "#fff3da"; g.fillRect(0, 0, w, h); g.filter = "blur(9px) saturate(1.3)"; g.globalAlpha = .4; g.drawImage(windowMap.image, 0, 0, w, h); g.filter = "none"; g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const r = g.createRadialGradient(0, 0, .15, 0, 0, .98); r.addColorStop(0, "rgba(0,0,0,.95)"); r.addColorStop(.6, "rgba(0,0,0,.45)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const beams = [], tints = []; for (const z0 of bays.slice(0, 3)) { const z = BACK + z0; for (const o of [-.4, 0, .4]) { const g = new THREE.BufferGeometry(), a = [-W + .1, 3.3, z + o - .35], b = [-W + .1, 3.3, z + o + .35]; g.setAttribute("position", new THREE.Float32BufferAttribute([...a, ...b, -3.1, 0, z + o - 1.35, -3.1, 0, z + o - .45], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]); beams.push(g); } const f = new THREE.PlaneGeometry(1.5, 2.7).rotateX(-Math.PI / 2); f.rotateY(-Math.PI / 2); tints.push(at(f, -3.55, .0275, z - .65)); }
   const b1 = merged(tints, tint), b2 = merged(beams, beam); b1.receiveShadow = b2.receiveShadow = false; b1.renderOrder = 3; b2.renderOrder = 4;
 
@@ -349,9 +356,10 @@ export function makeMosque(scene, verses, spots) {
   const hand = (L, w, colour, z) => { const l = L * .72, g = new THREE.PlaneGeometry(w, l); g.translate(0, l * .4, 0); return part(g, new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide }), z); };
   const hour = hand(.28, .032, "#102145", .045), minute = hand(.42, .022, "#102145", .05), second = hand(.46, .009, "#b3261e", .055); part(new THREE.CircleGeometry(.025, 20), gold, .06);
 
+  const outside = makeOutside(scene, { W, BACK, FRONT, DOOR_Z });
   let shown = -1;
   return {
-    glass, yardMat, halo, lampGlass, beam, tint, lampBody,
+    glass, outside, halo, lampGlass, beam, tint, lampBody,
     // info: {t, name, clock, day, hijri, next, left, caller, rows: [[name, time, isNext]], state}
     tick(info) {
       const s = info.t / 1000; second.rotation.z = -(Math.floor(s) % 60) * Math.PI / 30; minute.rotation.z = -(s / 60 % 60) * Math.PI / 30; hour.rotation.z = -(s / 3600 % 12) * Math.PI / 6;

@@ -1,10 +1,11 @@
-// The other worshippers. For every prayer a different number walk in, join the rows, pray and leave again.
+// The other worshippers. For every fard and Jumu'ah they fill the mosque. They walk in, join the rows, pray and leave again.
 // They are one light mesh drawn many times: each pose is a row of a texture, and the graphics chip blends two rows.
 import * as THREE from "three";
 import { P, shapeRobe, handBasis, neckCorners, bendNeck, shapeThroat, throatIndex, THROAT_RINGS, THROAT_SIDES, shinShape, shinMatrix, ROBE_COUNT, ROBE_INDEX, R1, S1, R2, S2, R3, S3 } from "./people.js";
 import { DOOR_Z, FRONT, PITCH } from "./mosque.js";
 
-const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, ROW = 1.75, FIRST = -.35, ROWS = 6;
+const STEPS = 12, STRIDE = 1.08, SPEED = 1.15, ROW = 1.75, FIRST = -.35, ROWS = 10;
+export const EARLY = 480;                               // the first of them come this many seconds before the adhan
 const NAMES = ["stand", "ruku", "up", "raise", "sujud", "sit", "dua", "salamR", "salamL"], WALK = NAMES.length;
 const ROBES = ["#f6f4ee", "#f6f4ee", "#f3f1ea", "#fbfaf6", "#f6f4ee", "#efe6d2", "#dfe5ee", "#cfd8e6", "#d8cdb8", "#b9c3d2", "#8d97a8", "#e6e0d4"];
 const SKINS = ["#c4936f", "#a97652", "#b88460", "#8f5f42", "#cfa27f", "#7a4d33", "#c79671", "#6b432c", "#d6ab8a"], HAIRS = ["#15100d", "#221913", "#120d0b", "#3a271a", "#57504a", "#8b8781", "#1a1310"], CAPS = ["#fbf9f3", "#fbf9f3", "#fbf9f3", "#efe9da", "#e4e9f2", "#2f3f66", "#3b3027"];
@@ -28,15 +29,14 @@ function placesLeft(spots) {
 export function gather(id, form, tl, own, spots) {
   const rnd = random(id), places = placesLeft(spots), ownTime = own.reduce((s, x) => s + x[1], 0), led = tl.out.filter(s => s.type === "led"), call = tl.out[0].type === "azan" ? tl.out[0].dur : 0;
   let n;
-  if (!led.length) n = 2 + rnd() * 5 | 0; else if (form === "jumuah") n = places.length - (rnd() * 4 | 0); else if (form.startsWith("ramadan")) n = form.endsWith("isha") ? places.length - (rnd() * 8 | 0) : 8 + rnd() * 12 | 0;
-  else n = (form.endsWith("fajr") ? 22 : 28) + rnd() * (places.length - 28) | 0;
+  if (!led.length) n = 2 + rnd() * 5 | 0; else if (tl.out.some(s => s.type === "iqamah")) n = places.length; else n = 8 + rnd() * 12 | 0;
   const start = led.length ? led[0].start : 0, end = led.length ? led.at(-1).start + led.at(-1).dur : 0, stand = tl.out.find(s => s.type === "iqamah")?.start ?? start, duas = tl.out.filter(s => s.type === "dua"), duaEnd = Math.max(end, duas.length ? duas.at(-1).start + duas.at(-1).dur : 0);   // in Ramadan they stay for Taraweeh and Witr
-  const comes = []; for (let i = 0; i < n; i++) comes.push(led.length ? (rnd() < .1 ? start - 16 + rnd() * 14 : -20 + Math.pow(rnd(), .8) * (stand - 10)) : 10 + rnd() * 420);
+  const comes = []; for (let i = 0; i < n; i++) comes.push(led.length ? (rnd() < .1 ? start - 16 + rnd() * 14 : (call ? 30 - EARLY : -20) + Math.pow(rnd(), .8) * (stand - (call ? 65 - EARLY : 10))) : 10 + rnd() * 420);
   comes.sort((a, b) => a - b);
   // Nobody walks through anybody: each one waits outside, or in his place, until his way is free
   const waits = (list, me, from, inward) => {
     let t = from; const at = (q, e) => along(q, inward ? (e - q.t) * q.speed : (e - q.t) * q.speed), time = me.reach.at(-1) / me.speed;
-    for (let tries = 0; tries < 60; tries++) {
+    for (let tries = 0; tries < 700; tries++) {
       me.t = t; const near = list.filter(q => q.t < t + time && t < q.t + q.reach.at(-1) / q.speed); let hit = false;
       for (let e = t; e < t + time && !hit; e += .3) { const a = at(me, e); hit = near.some(q => { if (e < q.t || e > q.t + q.reach.at(-1) / q.speed) return false; const b = at(q, e); return Math.hypot(a[0] - b[0], a[1] - b[1]) < .62; }); }
       if (!hit) break; t += .7;
@@ -47,26 +47,28 @@ export function gather(id, form, tl, own, spots) {
     const [x, z] = places[i], side = x < -.1 ? -1 : x > .1 ? 1 : rnd() < .5 ? -1 : 1, lane = z + .8 + rnd() * .14, aisle = side * (6.5 + rnd() * .35);
     // most use the main entrance: straight up the empty rows to their place, and out again along the side
     const gate = rnd() < .6 ? (rnd() - .5) * 1.3 : side * (3.7 + (rnd() - .5) * .6), main = rnd() < .78, away = rnd() < .65, sum = path => { const r = [0]; for (let k = 1; k < path.length; k++) r.push(r[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1])); return r; };
-    const byDoor = [[side * 9.2, DOOR_Z + (rnd() - .5) * .5], [aisle, DOOR_Z + (rnd() - .5) * .3], [aisle, lane], [x, lane], [x, z]];
-    const path = main ? [[gate, FRONT + 3], [gate, FRONT - 1.6], [x, Math.max(z + 2.2, 10.6)], [x, z]] : byDoor, reach = sum(path);
-    const out = away ? [[x, z], [x, lane], [aisle, lane], [aisle, 11.7], [side * 4.8, 11.7], [gate, FRONT - 1.8], [gate, FRONT + 3]] : byDoor.toReversed(), outReach = sum(out);
+    const byDoor = [[side * 14, DOOR_Z + (rnd() - .5) * .5], [aisle, DOOR_Z + (rnd() - .5) * .3], [aisle, lane], [x, lane], [x, z]];
+    const path = main ? [[gate, FRONT + 9], [gate, FRONT - 1.6], [x, Math.max(z + 2.2, 17.5)], [x, z]] : byDoor, reach = sum(path);
+    const out = away ? [[x, z], [x, lane], [aisle, lane], [aisle, 17.5], [side * 4.8, 17.5], [gate, FRONT - 1.8], [gate, FRONT + 9]] : byDoor.toReversed(), outReach = sum(out);
     const speed = SPEED * (.9 + rnd() * .22); for (const q of done) if (q.main && q.z < z - .5 && Math.abs(q.x - x) < .5) at = Math.max(at, q.there - (z - q.z) / q.speed + 1.5 - reach.at(-1) / speed);   // whoever goes further forward passes first
     at = waits(inside, { path, reach, speed }, at, true); const walk = reach.at(-1) / speed, there = at + walk, alone = [], slow = rnd() * .5, before = Math.max(there + 2, call + 4 + rnd() * 25);
-    let leave;
+    let leave; const sits = there < -20 && /dhuhr|jumuah|maghrib/.test(form);   // no voluntary prayer while the sun is at its height or setting (Muslim 831), so he sits until the adhan
     if (!led.length) { alone.push(there + 2, there + ownTime + 6 + rnd() * 8); leave = alone[1] + ownTime + 5 + rnd() * 120; }
     else {
       // Two rakahs before sitting (Bukhari 444), and no voluntary prayer after Fajr and Asr (Bukhari 586)
-      const closed = form.endsWith("fajr") || form === "asr"; if (before + ownTime < stand - 3) alone.push(before);
+      const closed = form.endsWith("fajr") || form === "asr", early = call && there < -20 && !sits; if (early) alone.push(there + 2);
+      if ((!early || form.endsWith("fajr")) && before + ownTime < stand - 3) alone.push(early ? Math.max(before, alone[0] + ownTime + 5) : before);   // and the Sunnah of Fajr after its adhan
       const r = rnd();
-      if (r < .25) leave = end + 25 + rnd() * 90;
-      else if (r < .55 && !closed) { alone.push(end + 25 + rnd() * 90); leave = alone.at(-1) + ownTime + 4 + rnd() * 25; }
-      else if (r < .8 || closed) leave = duaEnd + 3 + rnd() * 50;
+      if (r < .06) leave = end + 25 + rnd() * 90;
+      else if (r < .14 && !closed) { alone.push(end + 25 + rnd() * 90); leave = alone.at(-1) + ownTime + 4 + rnd() * 25; }
+      else if (r < .55 || closed) leave = duaEnd + 3 + rnd() * 50;
       else { alone.push(duaEnd + 4 + rnd() * 20); leave = alone.at(-1) + ownTime + 4 + rnd() * 20; }
     }
-    const p = { at, there, walk, speed, path, reach, out: { path: out, reach: outReach }, gone: outReach.at(-1) / speed, main, alone, until: alone[0] < start || !led.length ? alone[0] : stand, leave, slow, x, z, side }; done.push(p); return p;
+    const p = { at, there, walk, speed, path, reach, out: { path: out, reach: outReach }, gone: outReach.at(-1) / speed, main, alone, until: sits ? there : alone[0] < start || !led.length ? alone[0] : stand, leave, slow, x, z, side }; done.push(p); return p;
   });
   const outside = []; for (const p of [...people].sort((a, b) => a.leave - b.leave)) p.leave = waits(outside, { ...p.out, speed: p.speed }, p.leave + 1.5, false) - 1.5;
-  return { people, own, ownTime, n };
+  const seated = led.length ? people.filter(p => p.there < start + 12) : people;   // nobody misses the first rakah
+  return { people: seated, own, ownTime, n: seated.length };
 }
 
 function along({ path, reach }, d) {
@@ -164,31 +166,32 @@ export function makeCrowd(scene, shapes, spots) {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g2 = c.getContext("2d"), r = g2.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, "rgba(4,8,24,.7)"); r.addColorStop(1, "rgba(4,8,24,0)"); g2.fillStyle = r; g2.fillRect(0, 0, 64, 64);
   const under = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), most); under.frustumCulled = false; under.renderOrder = 1; scene.add(under);
 
-  const now = Array.from({ length: most }, () => ({ a: 5, b: 5, f: 1 })), NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), size = []; let dressed = "";
+  const now = Array.from({ length: most }, () => ({ a: 5, b: 5, f: 1 })), ahead = new THREE.Vector3(), clothes = Object.fromEntries(Object.keys(looks).map(k => [k, new Float32Array(most * 3)])), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), size = []; let dressed = "";
   function dress(id) {
     dressed = id; const rnd = random(id + "clothes"), any = l => l[rnd() * l.length | 0];
-    for (let i = 0; i < most; i++) { const hair = any(HAIRS); for (const [k, col] of [["iRobe", any(ROBES)], ["iSkin", any(SKINS)], ["iHair", hair], ["iCap", rnd() < .22 ? hair : any(CAPS)]]) { tint.set(col); looks[k].setXYZ(i, tint.r, tint.g, tint.b); } size[i] = .94 + rnd() * .1; now[i] = { a: 5, b: 5, f: 1 }; }
-    for (const k in looks) looks[k].needsUpdate = true;
+    for (let i = 0; i < most; i++) { const hair = any(HAIRS); for (const [k, col] of [["iRobe", any(ROBES)], ["iSkin", any(SKINS)], ["iHair", hair], ["iCap", rnd() < .22 ? hair : any(CAPS)]]) { tint.set(col); clothes[k].set([tint.r, tint.g, tint.b], i * 3); } size[i] = .94 + rnd() * .1; now[i] = { a: 5, b: 5, f: 1 }; }
   }
   let far = 0;
   return {
     // Puts everybody where he belongs at this moment, and gives [how many are in the mosque, the last row in use]
-    update(id, group, tl, e, dt, stepAt, eye) {
+    update(id, group, tl, e, dt, stepAt, camera) {
       if (!group) { men.visible = under.visible = false; far = 0; return [0, 0]; }
-      if (id !== dressed) dress(id); let inside = 0; far = 0;
+      if (id !== dressed) dress(id); let inside = 0, n = 0; far = 0; const eye = camera.position; camera.getWorldDirection(ahead);
       for (let i = 0; i < most; i++) {
         const p = group.people[i], w = p && whereabouts(p, group, tl, e, stepAt), s = now[i];
-        if (!w || Math.hypot(w[0] - eye.x, w[1] - eye.z) < 1.5) { men.setMatrixAt(i, NOWHERE); under.setMatrixAt(i, NOWHERE); if (w) inside++; continue; }
+        if (!w || Math.hypot(w[0] - eye.x, w[1] - eye.z) < 1.5) { if (w) inside++; continue; }
         inside++; if (w[3] !== "walk") far = Math.max(far, w[1]);
         if (w[3] === "walk") { const c = (w[4] / STRIDE % 1 + 1) % 1 * STEPS, k = Math.floor(c); s.a = WALK + k; s.b = WALK + (k + 1) % STEPS; s.f = c - k; s.want = "walk"; }
         else {
           const want = NAMES.indexOf(w[3]); if (want !== s.b || s.want === "walk") { s.a = s.f < .5 && s.want !== "walk" ? s.a : s.b; s.b = want; s.f = 0; s.want = w[3]; }
           s.f = Math.min(1, s.f + dt / (s.a === 5 && s.b < 4 || s.b === 4 ? 1.05 : .75));
         }
-        const f = s.want === "walk" ? s.f : s.f * s.f * (3 - 2 * s.f); pose.setXYZ(i, s.a, s.b, f);
-        m.compose(v.set(w[0], 0, w[1]), q.setFromAxisAngle(up, w[2]), one.setScalar(size[i])); men.setMatrixAt(i, m); one.setScalar(1);
-        const flat = ["sit", "dua", "sujud", "salamR", "salamL"].includes(w[3]); m.makeScale(.72, 1, flat ? 1.05 : .75).setPosition(w[0], .0145, w[1] - (flat ? .05 : 0)); under.setMatrixAt(i, m);
+        if ((w[0] - eye.x) * ahead.x + (w[1] - eye.z) * ahead.z < -1) continue;   // behind the camera: not drawn
+        const f = s.want === "walk" ? s.f : s.f * s.f * (3 - 2 * s.f); pose.setXYZ(n, s.a, s.b, f); for (const k in looks) looks[k].array.set(clothes[k].subarray(i * 3, i * 3 + 3), n * 3);
+        m.compose(v.set(w[0], 0, w[1]), q.setFromAxisAngle(up, w[2]), one.setScalar(size[i])); men.setMatrixAt(n, m); one.setScalar(1);
+        const flat = ["sit", "dua", "sujud", "salamR", "salamL"].includes(w[3]); m.makeScale(.72, 1, flat ? 1.05 : .75).setPosition(w[0], .0145, w[1] - (flat ? .05 : 0)); under.setMatrixAt(n++, m);
       }
+      men.count = under.count = n; geo.instanceCount = n; for (const k in looks) looks[k].needsUpdate = true;
       men.visible = under.visible = inside > 0; men.instanceMatrix.needsUpdate = under.instanceMatrix.needsUpdate = pose.needsUpdate = true; return [inside, far];
     },
   };

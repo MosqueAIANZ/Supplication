@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CalculationMethod, Coordinates, PrayerTimes, SunnahTimes } from "adhan";
 import { makePeople } from "./people.js";
 import { makeMosque, MINBAR, PITCH } from "./mosque.js";
-import { gather, makeCrowd, whereabouts } from "./crowd.js";
+import { EARLY, gather, makeCrowd, whereabouts } from "./crowd.js";
 
 // The prayer record is read from the repository this page is published from, whatever its owner is called
 const LOG = `https://raw.githubusercontent.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/main/prayer-log/`;
@@ -44,16 +44,21 @@ const letters = s => s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u
 const thrice = s => s === data.ruku || s === data.sujud;
 // How long a line takes to say: the Imam's own recitation where it was measured, otherwise by its length
 const say = s => data.seconds[s] ? data.seconds[s] + .4 : data.voice[s] ? data.voice[s][1] * 1.08 + .3 : Math.max(2, letters(s) * (thrice(s) ? 3 : 1) / 9 + 1);
-function steps(kind, rakahs, surahs) {
-  const s = [["raise", 2, data.takbir], ["stand", say(data.thana), data.thana]];
+// One salah as [pose, seconds, words, label, quiet]. What an Imam says quietly is marked: everything but the takbirs,
+// "Sami'a Allahu", the salam and the recitation of Fajr, Jumu'ah, Taraweeh and the first two rakahs of Maghrib and Isha.
+function steps(kind, rakahs, surahs, led = false, silent = false) {
+  const s = [], takbir = pose => s.push([pose, say(data.takbir), data.takbir]), low = (pose, text) => s.push([pose, say(text), text, "", led]);
+  takbir("raise"); low("stand", data.thana);
   for (let r = 1; r <= rakahs; r++) {
-    for (const v of data.fatiha) s.push(["stand", say(v), v]);
-    if (kind !== "Fard" || r <= 2) for (const [v, secs] of kind === "Taraweeh" ? surahs[r - 1] : data.quran[surahs[r - 1]].map(v => [v, say(v)])) s.push(["stand", secs, v]);
-    if (kind.startsWith("Witr") && r === rakahs) s.push(["raise", 2, data.takbir], ["stand", say(data.qunut), data.qunut]);
-    s.push(["ruku", say(data.ruku), data.ruku], ["up", say(data.rising.join(" ")), data.rising.join(" ")], ["sujud", say(data.sujud), data.sujud], ["sit", say(data.between), data.between], ["sujud", say(data.sujud), data.sujud]);
-    if (r === rakahs || r % 2 === 0) s.push(["sit", say(data.tashahhud), data.tashahhud]);
+    const quiet = led && (silent || kind === "Fard" && r > 2); if (r > 1) takbir("stand");
+    for (const v of data.fatiha) s.push(["stand", led && !quiet && v === data.ameen ? data.voice.everyone[1] + .4 : say(v), v, "", quiet]);
+    if (kind !== "Fard" || r <= 2) for (const [v, secs] of kind === "Taraweeh" ? surahs[r - 1] : data.quran[surahs[r - 1]].map(v => [v, say(v)])) s.push(["stand", secs, v, "", quiet]);
+    if (kind.startsWith("Witr") && r === rakahs) { takbir("raise"); s.push(["stand", say(data.qunut), data.qunut]); }
+    takbir("ruku"); low("ruku", data.ruku); s.push(["up", say(data.rising.join(" ")), data.rising.join(" ")]);
+    takbir("sujud"); low("sujud", data.sujud); takbir("sit"); low("sit", data.between); takbir("sujud"); low("sujud", data.sujud);
+    if (r === rakahs || r % 2 === 0) { takbir("sit"); low("sit", data.tashahhud); }
   }
-  s.push(["sit", say(data.salawat), data.salawat], ["sit", say(data.closing), data.closing], ["salamR", 3, data.salam], ["salamL", 3, data.salam]);
+  low("sit", data.salawat); low("sit", data.closing); s.push(["salamR", say(data.salam), data.salam], ["salamL", say(data.salam), data.salam]);
   return s;
 }
 const total = s => s.reduce((sum, x) => sum + x[1], 0);
@@ -89,6 +94,7 @@ function build(prayer, form, day) {
     const led = data.led.includes(kind);
     if (kind === "Fard") {
       if (form === "jumuah") {
+        add("azan", "calls the adhan before the Imam on the minbar", talk(data.azan, "call", AZAN_SECONDS / data.azan.length)); out.at(-1).minbar = true;   // Bukhari 912
         const passage = data.khutbahs[(Date.parse(day + "T00:00Z") / DAY + 719163) % (7 * data.khutbahs.length) / 7 | 0], first = talk([data.praise, ...data.khutbah, ...passage], "stand");
         add("khutbah", "gives the first khutbah", first, Math.max(0, KHUTBAH_SECONDS - total(first)));
         add("khutbahSit", "sits between the two khutbahs", talk([""], "sit", 8));
@@ -96,7 +102,7 @@ function build(prayer, form, day) {
       }
       add("iqamah", "gives the iqamah", talk(data.iqamah, "stand"));
     }
-    if (led) add("led", `leads ${rakahs} rakah ${kind}`, steps(kind, rakahs, surahs), 2);
+    if (led) add("led", `leads ${rakahs} rakah ${kind}`, steps(kind, rakahs, surahs, true, kind === "Fard" && (prayer === "asr" || form === "dhuhr")), 2);
     else add("solo", `Individually: ${rakahs} rakah ${kind}`, steps(kind, rakahs, surahs), 12);
     if (kind === "Fard") {
       add("rest", "Adhkar after the prayer", counted(data.adhkar));
@@ -204,8 +210,16 @@ const verseFile = (person, [surah, n]) => `${EVERYAYAH}${RECITERS[person][0]}/${
 const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15, 1.035, .985];
 
 // The sound starts by itself when the page opens. Phones allow that only after a touch, so there the first touch starts it.
-let unheard = true;
-function interrupt() { turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
+let unheard = true, near = false;                      // near: someone tapped the Imam, so his quiet recitation is heard too
+// Which line comes next. The clock decides, but when a slow connection makes a line end late, the following ones are
+// still said in order and none is left out; the quiet moments make up the time.
+let heard = { mark: "", n: -1 };
+function nextLine(steps, at, mark) {
+  let n = 0, left = at; while (n < steps.length && left >= steps[n][1]) left -= steps[n++][1];
+  if (heard.mark === mark) { if (n > heard.n + 1 && n - heard.n <= 6) { n = heard.n + 1; left = 0; } else if (n <= heard.n) return null; }
+  if (at < 0 || !steps[n]) return null; const before = heard; heard = { mark, n }; return { n, left, after: before.mark === mark && before.n === n - 1 };
+}
+function interrupt() { heard = { mark: "", n: -1 }; turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
 function listen(person) {
   // While everyone hears the same thing, tapping another man must not break it off; "Stop sound" still does
   const t = now(), playing = listening !== null && person !== null && busy && clip?.src, s = playing && scene_at(t);
@@ -239,10 +253,9 @@ function play(person, item) {
 }
 // The Imam's dua with everyone's Ameen, whoever was tapped. It keeps to the clock, so everybody hears the same line.
 function hearDua(steps, at, mark) {
-  let n = 0, left = at; while (n < steps.length && left >= steps[n][1]) left -= steps[n++][1];
-  const id = `${mark}:${n}`, before = lastId; if (!steps[n] || id === before) return;
-  lastId = id; const text = steps[n][2], answer = text === data.ameen;
-  if (answer && before === `${mark}:${n - 1}`) return;   // it was in the recording just played
+  const line0 = nextLine(steps, at, mark); if (!line0) return;
+  const { n, left, after } = line0, text = steps[n][2], answer = text === data.ameen;
+  if (answer && after) return;   // it was in the recording just played
   const line = answer ? steps[n - 1][2] : text, both = withAmeen(line);
   if (both) play(0, { text: line, src: "voice/" + both[0], voice: "Sheikh Imam, and everyone together", led: true, from: left + (answer ? both[2] : 0) });
   else play(0, { text, led: true });
@@ -253,17 +266,16 @@ function pump() {
   if (s) {
     cursor = null; queue = [];
     if (s.seg.type === "azan") {
-      const id = "azan" + s.item.day + s.item.prayer; if (id === lastId) return;
+      const id = "azan" + s.item.day + s.item.prayer + s.seg.start; if (id === lastId) return;
       const [src, , voice] = adhanOf(s.caller, s.item.prayer); lastId = id; return play(s.caller, { src, voice, from: s.st });
     }
     if (s.seg.type === "dua") return hearDua(s.seg.steps, s.t, "dua" + s.seg.start);
     // In congregation everyone hears the one who leads; otherwise each man has his own voice
     const speaker = ["led", "khutbah", "khutbahSit"].includes(s.seg.type) ? 0 : s.seg.type === "iqamah" ? s.caller : i;
-    const at = s.t - (s.seg.type === "solo" ? (i * 5 % PEOPLE) * .95 : 0); let n = 0, left = at;
-    while (n < s.seg.steps.length && left >= s.seg.steps[n][1]) left -= s.seg.steps[n++][1];
-    const id = `${s.seg.start}:${n}`; if (at < 0 || !s.seg.steps[n] || id === lastId) return;
-    lastId = id; const text = s.seg.steps[n][2];
-    if (text && text !== "…") play(speaker, { text });
+    const at = s.t - (s.seg.type === "solo" ? (i * 5 % PEOPLE) * .95 : 0), line = nextLine(s.seg.steps, at, s.item.day + s.form + s.seg.start); if (!line) return;
+    const n = line.n, text = s.seg.steps[n][2], soon = placeOf?.get(s.seg.steps[n + 1]?.[2]); if (soon) ahead.src = verseFile(speaker, soon);
+    const all = s.seg.type === "led" && text === data.ameen && data.voice.everyone; if (s.seg.steps[n][4] && !(near && !i)) return;
+    if (text && text !== "…") play(speaker, all && !s.seg.steps[n][4] ? { text, src: "voice/" + all[0], voice: "everyone together" } : { text });
     return;
   }
   const r = reciting(t, i); if (!r || !quran) return;
@@ -294,11 +306,11 @@ function doing(t, person) {
 
 // ---------- The other worshippers ----------
 let guests = {}, present = 0;
-// The gathering that is on now: from two minutes before an adhan until the last of them has gone
+// The gathering that is on now: from eight minutes before an adhan until the last of them has gone
 function gathering(t) {
   if (!data) return null; let item, form, e;
   if (preview) { item = { prayer: preview.prayer, day: key(t) }; form = preview.form; e = (preview.offset + (t - preview.since) / 1000) % timeline(item.prayer, form, item.day).dur; }
-  else { const { last, next } = around(t); if (!last || !next) return null; item = next.at - t < 40e3 ? next : last; form = formFor(item.prayer, item.day); e = (t - item.at) / 1000; }
+  else { const { last, next } = around(t); if (!last || !next) return null; item = next.at - t < EARLY * 1000 ? next : last; form = formFor(item.prayer, item.day); e = (t - item.at) / 1000; }
   const id = item.day + form, tl = timeline(item.prayer, form, item.day);
   if (!guests[id]) guests = { [id]: gather(id, form, tl, steps("Sunnah", 2, ["109", "112"]), SPOTS) };
   return { id, tl, e, group: guests[id] };
@@ -345,20 +357,24 @@ function stage() {
   canvas.addEventListener("pointermove", e => {
     if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, e);
     if (fingers.size === 2) { const [p, q] = [...fingers.values()], gap = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY); if (pinch) zoom = Math.min(1.5, Math.max(.45, zoom * pinch / gap)); pinch = gap; return; }
+    if (garden.on) { garden.angle = Math.min(.9, Math.max(-.7, garden.angle + (e.clientX - drag[0]) * .004)); garden.lift = Math.min(.35, Math.max(-.2, garden.lift + (e.clientY - drag[1]) * .003)); drag = [e.clientX, e.clientY]; return; }
     angle -= (e.clientX - drag[0]) * .006; lift = Math.min(1.25, Math.max(-.02, lift + (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY];
     angle = Math.min(1.45, Math.max(-1.45, angle));
   });
   for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => { fingers.delete(e.pointerId); pinch = 0; const f = [...fingers.values()][0]; if (f) drag = [f.clientX, f.clientY]; });
   const view = { on: false, mix: 0, angle: 0, lift: .1, zoom: 1 };       // the other view, from the mihrab to the main entrance
-  const swap = () => { [angle, view.angle] = [view.angle, angle]; [lift, view.lift] = [view.lift, lift]; [zoom, view.zoom] = [view.zoom, zoom]; view.on = !view.on; $("turn").textContent = view.on ? "See mihrab" : "See door"; };
-  $("turn").onclick = swap; if (query.has("door")) { swap(); view.mix = 1; }
+  const swap = () => { [angle, view.angle] = [view.angle, angle]; [lift, view.lift] = [view.lift, lift]; [zoom, view.zoom] = [view.zoom, zoom]; view.on = !view.on; };
+  const garden = { on: false, mix: 0, angle: 0, lift: 0 };                 // and a third one, out of the windows and the side door
+  const label3 = () => { $("turn").textContent = garden.on ? "See mihrab" : view.on ? "See garden" : "See door"; };
+  $("turn").onclick = () => { if (garden.on) garden.on = false; else { if (view.on) garden.on = true; swap(); } label3(); };
+  if (query.has("door")) { swap(); view.mix = 1; label3(); } if (query.has("garden")) { garden.on = true; garden.mix = 1; label3(); }
   let tap = null;                                      // tap a man to follow his recitation
   canvas.addEventListener("pointerdown", e => { tap = [e.clientX, e.clientY]; });
   canvas.addEventListener("pointerup", e => {
     if (!tap || Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 8) return;
     const box = canvas.getBoundingClientRect(); let best = 60, hit = -1;
     men.forEach((m, i) => { const v = m.at().project(camera), gap = Math.hypot((v.x + 1) / 2 * box.width - e.clientX + box.left, (1 - v.y) / 2 * box.height - e.clientY + box.top); if (gap < best) { best = gap; hit = i; } });
-    if (hit >= 0) { unheard = false; listen(hit); words(now()); }
+    if (hit >= 0) { unheard = false; near = !hit; if (hit === listening && scene_at(now())?.seg.type === "led") { if (!busy) heard = { mark: "", n: -1 }; pump(); } else listen(hit); words(now()); }
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.min(1.5, Math.max(.45, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
   let back = 0, free = 0, reflect = false, mirrored = 9, lastSky = "", sharp = 2, pace = 1 / 60, frames = 0;
@@ -370,25 +386,27 @@ function stage() {
     // The hall fills the whole screen; the controls float over the carpet, so the view is framed for the part above them
     const clear = document.body.classList.contains("clean") ? h * .88 : Math.max(h * .5, $("state").getBoundingClientRect().top); free = free && !query.has("still") ? free + (clear - free) * .12 : clear;
     const aspect = w / free; camera.aspect = aspect; camera.setViewOffset(w, free, 0, 0, w, h);
-    const g = gathering(t), [here, rows] = g ? crowd.update(g.id, g.group, g.tl, g.e, dt, stepAt, camera.position) : crowd.update(); present = here;
+    const g = gathering(t), [here, rows] = g ? crowd.update(g.id, g.group, g.tl, g.e, dt, stepAt, camera) : crowd.update(); present = here;
     const [turned, raised, near] = view.on ? [view.angle, view.lift, view.zoom] : [angle, lift, zoom], wanted = rows ? (rows + 4.6) / (Math.cos(turned) * Math.cos(raised) || 1) : 0; back = query.has("still") ? wanted : back + (wanted - back) * (1 - Math.exp(-dt * .8));      // stand far enough back to see the last row
-    const dist = Math.min(18, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * near;
+    const dist = Math.min(13.2, Math.max(8.6, 7.9 / Math.min(Math.max(aspect, .6), 1), back)) * near;
     camera.position.set(Math.sin(turned) * Math.cos(raised) * dist, 1.35 + Math.sin(raised) * dist, .3 + Math.cos(turned) * Math.cos(raised) * dist); camera.position.x = Math.min(4.7, Math.max(-4.7, camera.position.x)); const aim = new THREE.Vector3(0, 2.3 - raised * 2.2, -.6); camera.fov = 46;
     view.mix = Math.min(1, Math.max(0, view.mix + (view.on ? 1 : -1) * dt / 1.8)); const over = view.mix * view.mix * (3 - 2 * view.mix);
     if (over > 0) {
       const [a, l, m] = view.on ? [angle, lift, zoom] : [view.angle, view.lift, view.zoom], from = new THREE.Vector3(.7, 3.35, -4), to = from.clone().add(new THREE.Vector3(-Math.sin(a) * 10, -.6 - l * 10, Math.cos(a) * 10));
       camera.position.lerp(from, over); aim.lerp(to, over); camera.fov = 46 + (Math.min(64, 50 * m) - 46) * over;
     }
+    garden.mix = Math.min(1, Math.max(0, garden.mix + (garden.on ? 1 : -1) * dt / 1.8)); const out = garden.mix * garden.mix * (3 - 2 * garden.mix);
+    if (out > 0) { const from = new THREE.Vector3(-4.35, 1.95, 4.95), q = -2.02 - garden.angle; camera.position.lerp(from, out); aim.lerp(from.clone().add(new THREE.Vector3(Math.sin(q) * 8, garden.lift * 8, Math.cos(q) * 8)), out); camera.fov += (64 - camera.fov) * out; }
     if (Math.abs(sun.target.position.z - over * 9) > .01) { sun.target.position.z = over * 9; sun.position.z = 5.5 + over * 9; sun.target.updateMatrixWorld(); }
     camera.lookAt(aim);
     if (query.get("cam")) { const c = query.get("cam").split(",").map(Number); camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.fov = c[6]; camera.clearViewOffset(); camera.aspect = w / h; }   // for checking details
     camera.updateProjectionMatrix();
     const [s1, s2, f, light] = daylight(t), skyKey = s1 + s2 + f.toFixed(2);
     if (skyKey !== lastSky) {
-      lastSky = skyKey; mosque.yardMat.color.setScalar(.22 + light * .85); mosque.glass.color.set(SKY[s1][1]).lerp(new THREE.Color(SKY[s2][1]), f).multiplyScalar(.6 + light * .5);
+      lastSky = skyKey; mosque.glass.color.setScalar(.3 + light * .8);
       hemi.intensity = .42 + light * .42; hemi.color.set("#ffe2b8").lerp(new THREE.Color("#ffffff"), light); sun.intensity = 1 + light * 1.5; sun.color.set("#ffd9a3").lerp(new THREE.Color("#fff6e8"), light); glow.intensity = 34 - 16 * light; rear.intensity = 34 - 16 * light; front.intensity = 9 - 4 * light; mosque.halo.opacity = .85 - light * .35; mosque.beam.opacity = light * .3; mosque.tint.opacity = light * .55; mosque.lampBody.color.setScalar(1.25 - light * .3); if (Math.abs(light - mirrored) > .12) { mirrored = light; reflect = true; }
     }
-    mosque.tick(wallDisplay(t));
+    mosque.tick(wallDisplay(t)); mosque.outside.tick(t);
     const s = scene_at(t), k = 1 - Math.exp(-dt * 5);
     men.forEach((update, i) => {
       const r = s ? null : doing(t, i);
@@ -402,7 +420,7 @@ function stage() {
         if (seg.type === "dua") pose = "dua";
         if (seg.type === "led") pose = stepAt(seg.steps, st - (i ? .7 + (i % 4) * .08 : 0))[0];
         if (seg.type === "solo") pose = stepAt(seg.steps, st - (i * 5 % PEOPLE) * .95)[0];
-        if (seg.type.startsWith("khutbah") && !i) { place = [MINBAR[0], MINBAR[1] - .1, MINBAR[2]]; facing = Math.PI; pose = seg.type === "khutbah" ? "up" : "sit"; }
+        if ((seg.type.startsWith("khutbah") || seg.minbar) && !i) { place = [MINBAR[0], MINBAR[1] - .1, MINBAR[2]]; facing = Math.PI; pose = seg.type === "khutbah" ? "up" : "sit"; }
       }
       update(pose, place, facing, k, t);
     });
@@ -444,6 +462,7 @@ function words(t) {
   if ($("arabic").textContent !== arabic) { $("arabic").textContent = arabic; $("arabic").hidden = !arabic; }
   $("arabic").className = arabic.length > 90 ? "long" : "";
   if (!hint && s && s.seg.type === "dua" && !unheard) hint = "The Imam makes dua and everyone says Ameen";
+  if (!hint && s && s.seg.type === "led" && listening !== null && !(near && !listening) && stepAt(s.seg.steps, s.t)[4]) hint = "Said quietly, as in the Sunnah. Tap Sheikh Imam to hear him close";
   if (!hint) hint = s && s.seg.type === "solo" && listening !== null ? `Listening to ${who(listening)}` : unheard ? "Tap anywhere for sound" : "Tap anyone to hear him";
   if (present) hint += `. ${PEOPLE + present} in the mosque`;
   if (unheard) hint = "Tap anywhere for sound";
@@ -474,7 +493,7 @@ function show(view) {
   for (const b of document.querySelectorAll("#views button")) b.setAttribute("aria-pressed", b.dataset.view === view);
   interrupt();
   if (view === "live") { preview = null; return pump(); }
-  const [prayer, form, type] = { adhan: ["dhuhr", "dhuhr", "azan"], sunnah: ["dhuhr", "dhuhr", "solo"], salah: ["dhuhr", "dhuhr", "led"], khutbah: ["dhuhr", "jumuah", "khutbah"], dua: ["dhuhr", "dhuhr", "dua"] }[view];
+  const [prayer, form, type] = { adhan: ["dhuhr", "dhuhr", "azan"], sunnah: ["dhuhr", "dhuhr", "solo"], salah: ["maghrib", "maghrib", "led"], khutbah: ["dhuhr", "jumuah", "khutbah"], dua: ["dhuhr", "dhuhr", "dua"] }[view];
   preview = { prayer, form, since: now(), caller: calls % PEOPLE, offset: timeline(prayer, form, key(now())).out.find(s => s.type === type).start };
   pump();
 }
@@ -484,7 +503,7 @@ async function start() {
   data = d; data.voice = voice; data.people = people; ownDua = d.familyDua.flatMap(([about, texts]) => [...texts.map(x => ["dua", say(x), x, about]), ["dua", 2, d.ameen, about]]);
   ledDua = d.familyDua.flatMap(([about, texts]) => texts.flatMap(answered).map(([pose, secs, text]) => [pose, secs, text, about]));
   published = Object.fromEntries(csvRows(official).map(r => [r.date, r])); ramadans = csvRows(months).map(r => ({ start: Date.parse(r.start + "T00:00Z"), days: +r.days }));
-  $("sound").addEventListener("click", () => { unheard = false; listen(listening === null ? chosen : null); words(now()); });
+  $("sound").addEventListener("click", () => { unheard = near = false; listen(listening === null ? chosen : null); words(now()); });
   setInterval(pump, 150);
   $("views").addEventListener("click", e => e.target.dataset.view && show(e.target.dataset.view));
   fetch("quran.json").then(r => r.json()).then(q => { 

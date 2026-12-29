@@ -77,6 +77,11 @@ for line in dict.fromkeys(line for _, dua in data["familyDua"] for line in dua i
                     f"[0]aresample=44100,asetrate={round(44100 * IMAM)},aresample=44100[a];[1]aresample=44100[b];[a][b]concat=n=2:v=0:a=1",
                     "-ac", "1", "-b:a", "64k", str(folder / name)], check=True)
     index[key] = [name, round(seconds_of(folder / name), 2), round(index[line][1] / IMAM, 2)]
+if "everyone" in done:                                     # the Ameen after al-Fatiha
+    index["everyone"] = done["everyone"]
+else:
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "/tmp/everyone.wav", "-ac", "1", "-b:a", "64k", str(folder / "everyone.mp3")], check=True)
+    index["everyone"] = ["everyone.mp3", round(seconds_of(folder / "everyone.mp3"), 2)]
 for old in folder.glob("*.mp3"):
     if old.name not in {name for name, *_ in index.values()}:
         old.unlink()

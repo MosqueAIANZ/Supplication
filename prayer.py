@@ -77,17 +77,17 @@ STEPS = [step for place in VERSES
 QUARTER = 15 * 60
 DUA_SECONDS = 417
 QURAN_BEGINS = {   # how long each prayer takes on the page, in seconds
-    "tahajjud": 1740,
-    "ramadan tahajjud": 1213,
-    "fajr": 2787,
-    "friday fajr": 3392,
-    "ishraq": 304,
-    "dhuhr": 3121,
-    "jumuah": 3820,
-    "asr": 3172,
-    "maghrib": 2519,
-    "isha": 3121,
-    "ramadan isha": 9158,
+    "tahajjud": 1902,
+    "ramadan tahajjud": 1330,
+    "fajr": 2846,
+    "friday fajr": 3451,
+    "ishraq": 333,
+    "dhuhr": 3294,
+    "jumuah": 4255,
+    "asr": 3286,
+    "maghrib": 2623,
+    "isha": 3295,
+    "ramadan isha": 9650,
 }
 
 
@@ -458,6 +458,7 @@ def congregation(prayer, form, caller, day, recited, blocks):
 
         def lead(kind, rakahs=0, surahs=()):
             if form == "jumuah" and kind == "Fard":
+                print(f"{caller} gives the adhan before {dua.MANAGER} on the minbar\n" + "\n".join(azan(prayer)))
                 print(f"{dua.MANAGER} gives the khutbah\n" + "\n".join(khutbah(day)))
             if kind == "Fard":
                 print(f"{caller} gives the iqamah\n" + "\n".join(azan(prayer, iqamah=True)))

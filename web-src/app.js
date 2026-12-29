@@ -159,9 +159,9 @@ function stepAt(s, t) {
 }
 
 // Between prayers each one recites Quran from his own place. On every quarter of an hour they finish the
-// verse and make the family dua. This is the same sum as quran_blocks() in prayer.py.
+// verse, the Imam makes the family dua and everyone says Ameen. This is the same sum as quran_blocks() in prayer.py.
 const QUARTER = 900;
-let ownDua, gap = {};
+let ownDua, ledDua, gap = {};
 function gapAt(t) {
   const { last, next } = around(t); if (!last || !next) return null;
   if (gap.at === last.at) return gap;
@@ -176,18 +176,18 @@ function reciting(t, person) {
   const spent = (inDua ? passed.at(-1) : s) - g.begins - (passed.length - inDua) * data.duaSeconds;
   const share = Math.floor(g.room * (470 + 5 * person) / 6000);
   const before = !progress ? 0 : progress.before[person] + (progress.after === g.key ? 0 : progress.now[person]);
-  const count = before + share * spent / g.room, dua = inDua ? stepAt(ownDua, Math.min(s - passed.at(-1), total(ownDua) - .01)) : null;
+  const count = before + share * spent / g.room, dua = inDua ? stepAt(ledDua, Math.min(s - passed.at(-1), total(ledDua) - .01)) : null;
   const nextDua = g.duas.find(d => d > s), r = { mode: "read", nextDua: nextDua && g.at + nextDua * 1000 };
   if (quran) {
     const at = Math.floor(count) % quran.steps.length; let i = at; while (quran.steps[i] < 0) i--;
     const [surah, n] = quran.places[quran.steps[i]];
     Object.assign(r, { at: i, name: quran.names[surah], verse: n + 1, text: quran.verses[surah][n], done: Math.floor(count / quran.steps.length) });
-    if (at > i) {                                      // in sajdah tilawah, with the same duas
-      const x = dua || stepAt(ownDua, (count % 1 + at - i - 1) / data.sajdahSteps * (total(ownDua) - .01));
+    if (at > i && !dua) {                                   // in sajdah tilawah, with the same duas
+      const x = stepAt(ownDua, (count % 1 + at - i - 1) / data.sajdahSteps * (total(ownDua) - .01));
       return Object.assign(r, { mode: "sujud", text: x[2], about: x[3] });
     }
   }
-  return dua ? Object.assign(r, { mode: "dua", text: dua[2], about: dua[3] }) : r;
+  return dua ? Object.assign(r, { mode: "dua", text: dua[2], about: dua[3], since: g.at + passed.at(-1) * 1000 }) : r;
 }
 
 // ---------- The voices ----------
@@ -198,7 +198,7 @@ const FAJR_ADHAN = ["https://raw.githubusercontent.com/AalianKhan/adhans/master/
 const adhanOf = (caller, prayer) => prayer === "fajr" ? FAJR_ADHAN : ADHANS[caller % ADHANS.length];
 const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const player = new Audio(), ahead = new Audio(); player.preload = ahead.preload = "auto";
-let listening = null, clip = null, turn = 0, busy = false, lastId = "", cursor = null, handled = 0, queue = [], placeOf = null;
+let listening = null, clip = null, turn = 0, busy = false, lastId = "", cursor = null, queue = [], placeOf = null;
 const verseFile = (person, [surah, n]) => `${EVERYAYAH}${RECITERS[person][0]}/${String(surah + 1).padStart(3, "0")}${String(n + 1).padStart(3, "0")}.mp3`;
 // The duas are one recorded voice, played a little deeper or higher so that every man sounds different
 const TONE = [.93, 1.08, 1.0, .96, 1.13, .98, 1.05, .945, 1.1, 1.02, .97, 1.15, 1.035, .985];
@@ -208,8 +208,8 @@ let unheard = true;
 function interrupt() { turn++; busy = false; clip = null; lastId = ""; cursor = null; queue = []; player.onended = player.onerror = null; player.pause();}
 function listen(person) {
   // While everyone hears the same thing, tapping another man must not break it off; "Stop sound" still does
-  const s = listening !== null && person !== null && busy && clip?.src && scene_at(now());
-  if (s && !["solo", "rest"].includes(s.seg.type)) { chosen = listening = person; return; }
+  const t = now(), playing = listening !== null && person !== null && busy && clip?.src, s = playing && scene_at(t);
+  if (s ? !["solo", "rest"].includes(s.seg.type) : playing && clip.led && reciting(t, 0)?.mode === "dua") { chosen = listening = person; return; }
   interrupt();
   if (person === null || person === listening) { listening = null; return; }
   chosen = listening = person;
@@ -231,11 +231,21 @@ function play(person, item) {
     };
     player.src = item.src;
     player.preservesPitch = player.mozPreservesPitch = player.webkitPreservesPitch = !recorded; player.defaultPlaybackRate = player.playbackRate = recorded ? TONE[person] : 1;
-    if (item.from > (item.together ? .7 : 3)) player.onloadedmetadata = () => { if (mine === turn && item.from < player.duration) player.currentTime = item.from; }; else player.onloadedmetadata = null;
+    if (item.from > (item.led ? .7 : 3)) player.onloadedmetadata = () => { if (mine === turn && item.from < player.duration) player.currentTime = item.from; }; else player.onloadedmetadata = null;
     player.play().catch(error => { if (mine === turn && error.name === "NotAllowedError") { listen(null); unheard = true; } });
     return;
   }
   setTimeout(done, item.text ? say(item.text) * 1000 : 500);   // a line with no recording passes in silence
+}
+// The Imam's dua with everyone's Ameen, whoever was tapped. It keeps to the clock, so everybody hears the same line.
+function hearDua(steps, at, mark) {
+  let n = 0, left = at; while (n < steps.length && left >= steps[n][1]) left -= steps[n++][1];
+  const id = `${mark}:${n}`, before = lastId; if (!steps[n] || id === before) return;
+  lastId = id; const text = steps[n][2], answer = text === data.ameen;
+  if (answer && before === `${mark}:${n - 1}`) return;   // it was in the recording just played
+  const line = answer ? steps[n - 1][2] : text, both = withAmeen(line);
+  if (both) play(0, { text: line, src: "voice/" + both[0], voice: "Sheikh Imam, and everyone together", led: true, from: left + (answer ? both[2] : 0) });
+  else play(0, { text, led: true });
 }
 function pump() {
   if (listening === null || busy || !data) return;
@@ -246,31 +256,26 @@ function pump() {
       const id = "azan" + s.item.day + s.item.prayer; if (id === lastId) return;
       const [src, , voice] = adhanOf(s.caller, s.item.prayer); lastId = id; return play(s.caller, { src, voice, from: s.st });
     }
+    if (s.seg.type === "dua") return hearDua(s.seg.steps, s.t, "dua" + s.seg.start);
     // In congregation everyone hears the one who leads; otherwise each man has his own voice
-    const speaker = ["led", "khutbah", "khutbahSit", "dua"].includes(s.seg.type) ? 0 : s.seg.type === "iqamah" ? s.caller : i;
+    const speaker = ["led", "khutbah", "khutbahSit"].includes(s.seg.type) ? 0 : s.seg.type === "iqamah" ? s.caller : i;
     const at = s.t - (s.seg.type === "solo" ? (i * 5 % PEOPLE) * .95 : 0); let n = 0, left = at;
     while (n < s.seg.steps.length && left >= s.seg.steps[n][1]) left -= s.seg.steps[n++][1];
     const id = `${s.seg.start}:${n}`; if (at < 0 || !s.seg.steps[n] || id === lastId) return;
-    const before = lastId; lastId = id; const text = s.seg.steps[n][2];
-    if (s.seg.type === "dua") {                         // whoever was tapped, the Imam is heard and everyone's Ameen
-      const answer = text === data.ameen; if (answer && before === `${s.seg.start}:${n - 1}`) return;   // it was in the recording just played
-      const line = answer ? s.seg.steps[n - 1][2] : text, both = withAmeen(line);
-      if (both) return play(0, { text: line, src: "voice/" + both[0], voice: "Sheikh Imam, and everyone together", together: true, from: left + (answer ? both[2] : 0) });
-    }
+    lastId = id; const text = s.seg.steps[n][2];
     if (text && text !== "…") play(speaker, { text });
     return;
   }
   const r = reciting(t, i); if (!r || !quran) return;
-  const g = gapAt(t), passed = g.duas.filter(d => d <= (t - g.at) / 1000).length;
-  const makeDua = (mode, from = 0) => ownDua.slice(from).map(([, , text, about]) => ({ text, about, mode }));
+  if (r.mode === "dua") return hearDua(ledDua, (t - r.since) / 1000, "dua" + r.since);   // then each goes on where he was
+  // In sajdah each man makes the duas himself. When it is the Imam, everyone's Ameen is heard with him.
+  const inSajdah = () => (i ? ownDua : ledDua.filter(x => x[2] !== data.ameen)).map(([, , text, about]) => ({ text, about, mode: "sujud", ...(!i && withAmeen(text) && { src: "voice/" + withAmeen(text)[0], voice: "Sheikh Imam, and everyone together" }) }));
   if (cursor === null) {                               // start with what he is on right now
-    cursor = r.at; handled = passed; queue = [];
-    if (r.mode === "dua") queue = makeDua("dua", ownDua.findIndex(x => x[2] === r.text && x[3] === r.about));
+    cursor = r.at; queue = [];
   }
-  if (!queue.length && passed > handled) { handled = passed; queue = makeDua("dua"); }   // the verse is finished, so now the dua
   if (!queue.length) {
     cursor %= quran.steps.length; const step = quran.steps[cursor];
-    if (step < 0) { const say3 = text => ({ text, mode: "sujud", about: "tasbih" }); queue = [say3(data.takbir), say3(data.sujud), ...makeDua("sujud"), say3(data.takbir)]; cursor += data.sajdahSteps; }
+    if (step < 0) { const say3 = text => ({ text, mode: "sujud", about: "tasbih" }); queue = [say3(data.takbir), say3(data.sujud), ...inSajdah(), say3(data.takbir)]; cursor += data.sajdahSteps; }
     else {
       const place = quran.places[step];
       if (!place[1] && place[0] && place[0] !== 8) queue.push({ place: [0, 0], shows: place, mode: "read" });
@@ -430,7 +435,7 @@ function words(t) {
   } else {
     const r = doing(t, chosen), name = who(chosen);
     if (!r) state = "Everyone has finished praying";
-    else if (r.mode === "dua") state = `Everyone makes dua: ${r.about}`;
+    else if (r.mode === "dua") state = r.text === data.ameen ? "Everyone says Ameen together" : `${data.imam} makes dua: ${r.about}`;
     else if (r.mode === "sujud") state = `${name} in sajdah tilawah, making dua: ${r.about}`;
     else state = r.name ? `${name} recites ${r.name}, verse ${r.verse}` : "Everyone recites Quran individually";
     if (r) { arabic = r.text || ""; hint = `${r.nextDua ? `Next dua at ${clock(r.nextDua)}` : "They recite until the adhan"}${r.done ? `. Quran completed ${r.done === 1 ? "once" : r.done + " times"}` : ""}`; }
@@ -477,6 +482,7 @@ function show(view) {
 async function start() {
   const [d, voice, people, official, months] = await Promise.all([fetch("data.json").then(r => r.json()), fetch("voice.json").then(r => r.json()), fetch("people.json").then(r => r.json()), fetch("published.csv").then(r => r.text()), fetch("ramadan.csv").then(r => r.text()), document.fonts.load("600 20px 'Reem Kufi'"), document.fonts.load("400 20px 'Reem Kufi'"), document.fonts.load("20px Amiri", "الله")]);
   data = d; data.voice = voice; data.people = people; ownDua = d.familyDua.flatMap(([about, texts]) => [...texts.map(x => ["dua", say(x), x, about]), ["dua", 2, d.ameen, about]]);
+  ledDua = d.familyDua.flatMap(([about, texts]) => texts.flatMap(answered).map(([pose, secs, text]) => [pose, secs, text, about]));
   published = Object.fromEntries(csvRows(official).map(r => [r.date, r])); ramadans = csvRows(months).map(r => ({ start: Date.parse(r.start + "T00:00Z"), days: +r.days }));
   $("sound").addEventListener("click", () => { unheard = false; listen(listening === null ? chosen : null); words(now()); });
   setInterval(pump, 150);
@@ -494,7 +500,7 @@ async function start() {
     const v = query.get("view"); if (v) { show(v); preview.offset += +query.get("still"); }
     const t = now(); words(t); for (let i = 0; i < 2; i++) draw(t, 60); window.ready = true; return;
   }
-  window.mosque = { times, gathering, present: () => present, whereabouts: (p, g, tl, e) => whereabouts(p, g, tl, e, stepAt), info: () => window.gl?.info.render, audio: () => ({ listening, clip, queue: queue.length, cursor, busy, playing: !player.paused, time: player.currentTime }), reciting, begins: () => Object.fromEntries(Object.keys(data.forms).map(f => [f, Math.ceil(timeline(ORDER.find(p => f.endsWith(p)) || "dhuhr", f, f === "ramadan isha" ? "2027-02-12" : "2027-01-01").dur)])), dua: total(ownDua), quran: () => quran };
+  window.mosque = { times, gathering, present: () => present, whereabouts: (p, g, tl, e) => whereabouts(p, g, tl, e, stepAt), info: () => window.gl?.info.render, audio: () => ({ listening, clip, queue: queue.length, cursor, busy, playing: !player.paused, time: player.currentTime }), reciting, begins: () => Object.fromEntries(Object.keys(data.forms).map(f => [f, Math.ceil(timeline(ORDER.find(p => f.endsWith(p)) || "dhuhr", f, f === "ramadan isha" ? "2027-02-12" : "2027-01-01").dur)])), dua: total(ledDua), quran: () => quran };
   const begin = e => { if (!unheard || e.target.closest?.("#sound")) return; unheard = false; if (listening === null) listen(chosen); words(now()); };
   for (const n of ["pointerup", "click", "keydown"]) document.addEventListener(n, begin);
   show("live"); await Promise.race([readLog(), new Promise(r => setTimeout(r, 2500))]); setInterval(readLog, 5 * 60e3);

@@ -75,7 +75,7 @@ SAJDAH_STEPS = 31
 STEPS = [step for place in VERSES
          for step in ([place, "sajdah"] + [None] * (SAJDAH_STEPS - 1) if place in PROSTRATIONS else [place])]
 QUARTER = 15 * 60
-DUA_SECONDS = 378
+DUA_SECONDS = 417
 QURAN_BEGINS = {   # how long each prayer takes on the page, in seconds
     "tahajjud": 1740,
     "ramadan tahajjud": 1213,
@@ -283,15 +283,15 @@ def quran_begins(form):
     return QURAN_BEGINS["ramadan isha" if form.startswith("ramadan isha") else form]
 
 
-def recite_on(done, blocks):
-    """Continue the Quran after the first `done` steps, making the family dua between the blocks.
+def recite_on(done, blocks, imam=False):
+    """Continue the Quran after the first `done` steps, with the Imam's dua and everyone's Ameen between the blocks.
 
     A step is one verse, or one of the steps a sajdah tilawah takes. See STEPS.
     """
     for number, count in enumerate(blocks):
         if number:
             print("-- 15 minute dua")
-            print("\n".join(line for _, line in family_dua.own()))
+            print("\n".join(line if imam or line == AMEEN else "(listens to the Imam)" for line in family_dua.lines()))
         verses = []
         for at in range(done, done + count):
             step = STEPS[at % len(STEPS)]
@@ -476,7 +476,7 @@ def congregation(prayer, form, caller, day, recited, blocks):
         if caller:
             print("\n".join(answer_azan(prayer)))
         pray(form, lead)
-        recite_on(recited[0], blocks[0])
+        recite_on(recited[0], blocks[0], imam=True)
         print("::endgroup::", flush=True)
 
         for agent, (process, out) in running.items():

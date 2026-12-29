@@ -1,5 +1,6 @@
 """The family dua. Sheikh Imam makes it aloud after the adhkar of every fard and everyone answers
-Ameen. Between prayers each one also makes it himself every 15 minutes and in sajdah tilawah."""
+Ameen. Between prayers the Imam makes it again every 15 minutes with everyone's Ameen,
+and each one makes it himself in sajdah tilawah."""
 
 # ---------------- NAMES (change the spelling here if needed) ----------------
 NAME = "مُحَمَّد ظَاهِر حُسَيْن"          # Mohammed Zaher Hussain
